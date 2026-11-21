@@ -1,0 +1,27 @@
+{
+  "name": "Multideporte · Entrenamiento y Cargas",
+  "short_name": "Multideporte",
+  "description": "Entrenamiento de fuerza en gimnasio adaptado a tu deporte, seguimiento de cargas, 1RM y catálogo visual.",
+  "lang": "es",
+  "start_url": "/rutinas",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8f9fb",
+  "theme_color": "#f05a52",
+  "categories": ["fitness", "health", "sports"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
