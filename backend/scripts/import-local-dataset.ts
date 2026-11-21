@@ -52,105 +52,142 @@ async function main(): Promise<void> {
   });
   const seedNameEsById = new Map(existingSeed.map((e) => [e.externalId, e.nameEs]));
 
-  const batchSize = 100;
-  let imported = 0;
+  // Verificar cuáles externalId ya existen para acelerar cargas iniciales masivas con createMany
+  const existingRows = await prisma.exercise.findMany({
+    select: { externalId: true },
+  });
+  const existingIds = new Set(existingRows.map((r) => r.externalId));
 
-  for (let i = 0; i < records.length; i += batchSize) {
-    const batch = records.slice(i, i + batchSize);
-    const now = new Date();
+  const now = new Date();
+  const toCreate: Array<{
+    externalId: string;
+    source: string;
+    name: string;
+    nameEs: string;
+    bodyPart: string;
+    bodyPartEs: string;
+    targetMuscle: string;
+    targetMuscleEs: string;
+    secondaryMuscles: string[];
+    secondaryMusclesEs: string[];
+    equipment: string;
+    equipmentEs: string;
+    gifUrl: string | null;
+    instructions: string[];
+    instructionsEs: string[];
+    isCompound: boolean;
+    isActive: boolean;
+    lastSyncedAt: Date;
+  }> = [];
 
-    await prisma.$transaction(
-      batch.map((item) => {
-        const bodyPart = item.body_part.trim().toLowerCase();
-        const targetMuscle = item.target.trim().toLowerCase();
-        const equipment = item.equipment.trim().toLowerCase();
-        const secondaryMuscles = (item.secondary_muscles ?? []).map((m) =>
-          m.trim().toLowerCase(),
-        );
+  const toUpdate: typeof toCreate = [];
 
-        const bodyPartEs = translateBodyPart(bodyPart);
-        const targetMuscleEs = translateMuscle(targetMuscle);
-        const secondaryMusclesEs = Array.from(
-          new Set(secondaryMuscles.map(translateMuscle)),
-        );
-        const equipmentEs = translateEquipment(equipment);
-        const isCompound = detectIsCompound(item.name, secondaryMuscles);
-
-        const nameEs =
-          seedNameEsById.get(item.id) ?? translateExerciseNameToSpanish(item.name);
-
-        const instructionsEn = (item.instruction_steps?.en ?? [])
-          .map((s) => s.trim())
-          .filter(Boolean);
-
-        const rawStepsEs = (item.instruction_steps?.es ?? [])
-          .map((s) => s.trim())
-          .filter(Boolean);
-
-        const instructionsEs =
-          rawStepsEs.length > 0
-            ? rawStepsEs
-            : buildSpanishInstructions({
-                nameEs,
-                bodyPartEs,
-                targetMuscleEs,
-                equipmentEs,
-                isCompound,
-              });
-
-        const gifRef = item.media_id
-          ? `dataset://${item.id}-${item.media_id}.gif`
-          : null;
-
-        return prisma.exercise.upsert({
-          where: { externalId: item.id },
-          create: {
-            externalId: item.id,
-            source: 'local-dataset',
-            name: item.name.trim(),
-            nameEs,
-            bodyPart,
-            bodyPartEs,
-            targetMuscle,
-            targetMuscleEs,
-            secondaryMuscles,
-            secondaryMusclesEs,
-            equipment,
-            equipmentEs,
-            gifUrl: gifRef,
-            instructions: instructionsEn,
-            instructionsEs,
-            isCompound,
-            isActive: true,
-            lastSyncedAt: now,
-          },
-          update: {
-            source: 'local-dataset',
-            name: item.name.trim(),
-            nameEs,
-            bodyPart,
-            bodyPartEs,
-            targetMuscle,
-            targetMuscleEs,
-            secondaryMuscles,
-            secondaryMusclesEs,
-            equipment,
-            equipmentEs,
-            gifUrl: gifRef,
-            instructions: instructionsEn,
-            instructionsEs,
-            isCompound,
-            isActive: true,
-            lastSyncedAt: now,
-          },
-        });
-      }),
+  for (const item of records) {
+    const bodyPart = item.body_part.trim().toLowerCase();
+    const targetMuscle = item.target.trim().toLowerCase();
+    const equipment = item.equipment.trim().toLowerCase();
+    const secondaryMuscles = (item.secondary_muscles ?? []).map((m) =>
+      m.trim().toLowerCase(),
     );
 
-    imported += batch.length;
-    if (imported % 400 === 0 || imported === records.length) {
-      console.log(`   → ${imported}/${records.length} procesados...`);
+    const bodyPartEs = translateBodyPart(bodyPart);
+    const targetMuscleEs = translateMuscle(targetMuscle);
+    const secondaryMusclesEs = Array.from(
+      new Set(secondaryMuscles.map(translateMuscle)),
+    );
+    const equipmentEs = translateEquipment(equipment);
+    const isCompound = detectIsCompound(item.name, secondaryMuscles);
+
+    const nameEs =
+      seedNameEsById.get(item.id) ?? translateExerciseNameToSpanish(item.name);
+
+    const instructionsEn = (item.instruction_steps?.en ?? [])
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const rawStepsEs = (item.instruction_steps?.es ?? [])
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const instructionsEs =
+      rawStepsEs.length > 0
+        ? rawStepsEs
+        : buildSpanishInstructions({
+            nameEs,
+            bodyPartEs,
+            targetMuscleEs,
+            equipmentEs,
+            isCompound,
+          });
+
+    const gifRef = item.media_id
+      ? `dataset://${item.id}-${item.media_id}.gif`
+      : null;
+
+    const payload = {
+      externalId: item.id,
+      source: 'local-dataset',
+      name: item.name.trim(),
+      nameEs,
+      bodyPart,
+      bodyPartEs,
+      targetMuscle,
+      targetMuscleEs,
+      secondaryMuscles,
+      secondaryMusclesEs,
+      equipment,
+      equipmentEs,
+      gifUrl: gifRef,
+      instructions: instructionsEn,
+      instructionsEs,
+      isCompound,
+      isActive: true,
+      lastSyncedAt: now,
+    };
+
+    if (existingIds.has(item.id)) {
+      toUpdate.push(payload);
+    } else {
+      toCreate.push(payload);
     }
+  }
+
+  let imported = 0;
+
+  // Inserción masiva ultra rápida en lotes de 300 para registros nuevos
+  for (let i = 0; i < toCreate.length; i += 300) {
+    const chunk = toCreate.slice(i, i + 300);
+    await prisma.exercise.createMany({
+      data: chunk,
+      skipDuplicates: true,
+    });
+    imported += chunk.length;
+    console.log(`   → Insertados ${imported}/${toCreate.length} nuevos...`);
+  }
+
+  // Actualización en lotes pequeños solo para registros existentes que lo requieran
+  const skipUpdates = process.env['SKIP_EXISTING_UPDATES'] === 'true';
+  if (!skipUpdates && toUpdate.length > 0) {
+    const batchSize = 50;
+    let updated = 0;
+    for (let i = 0; i < toUpdate.length; i += batchSize) {
+      const batch = toUpdate.slice(i, i + batchSize);
+      await prisma.$transaction(
+        batch.map((payload) =>
+          prisma.exercise.update({
+            where: { externalId: payload.externalId },
+            data: payload,
+          }),
+        ),
+      );
+      updated += batch.length;
+      if (updated % 200 === 0 || updated === toUpdate.length) {
+        console.log(`   → Actualizados ${updated}/${toUpdate.length} existentes...`);
+      }
+    }
+    imported += updated;
+  } else {
+    imported += toUpdate.length;
   }
 
   // Vincular cualquier ejercicio semilla restante que no haya estado en los IDs del dataset
