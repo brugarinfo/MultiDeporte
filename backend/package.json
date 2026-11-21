@@ -6,7 +6,7 @@
   "scripts": {
     "postinstall": "prisma generate",
     "dev": "tsx watch src/server.ts",
-    "build": "prisma generate && tsc --noEmit && tsc && node -e \"import('node:fs').then(fs=>fs.writeFileSync('dist/package.json', JSON.stringify({type:'module'})))\"",
+    "compile": "prisma generate && tsc --noEmit && tsc",
     "typecheck": "tsc --noEmit",
     "start": "node dist/server.js",
     "prisma:generate": "prisma generate",
