@@ -22,6 +22,7 @@ import { useAuth } from '@/features/auth/context/AuthContext';
 import { ExerciseDetailDialog } from '@/features/exercises/components/ExerciseDetailDialog';
 import { ExercisePickerDialog } from '@/features/routines/components/ExercisePickerDialog';
 import { ApiClientError, apiRequest } from '@/lib/api-client';
+import type { RestructuredExerciseBlock } from '@/lib/adaptive-schedule';
 import type {
   ExerciseItem,
   LastPerformance,
@@ -96,9 +97,25 @@ export function ActiveWorkoutPage() {
   const [restTotalSeconds, setRestTotalSeconds] = useState(0);
   const [restRunning, setRestRunning] = useState(false);
 
-  // Cargar ejercicios si el usuario vino desde el selector rápido del catálogo
+  // Cargar ejercicios si el usuario vino desde el selector rápido o sesión reestructurada
   useEffect(() => {
-    const state = location.state as { quickExercises?: ExerciseItem[] } | null;
+    const state = location.state as {
+      quickExercises?: ExerciseItem[];
+      restructuredBlocks?: RestructuredExerciseBlock[];
+    } | null;
+
+    if (state?.restructuredBlocks && state.restructuredBlocks.length > 0) {
+      setExtraExercises((prev) => {
+        const existingIds = new Set(prev.map((e) => e.exerciseId));
+        const toAdd = state.restructuredBlocks!.filter(
+          (block) => !existingIds.has(block.exerciseId),
+        );
+        return [...prev, ...toAdd];
+      });
+      navigate('/entrenar', { replace: true, state: null });
+      return;
+    }
+
     if (state?.quickExercises && state.quickExercises.length > 0) {
       setExtraExercises((prev) => {
         const existingIds = new Set(prev.map((e) => e.exerciseId));

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
+  CalendarClock,
   ChevronRight,
   Clock,
   Dumbbell,
@@ -13,13 +14,16 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react';
-import { useMemo } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ExerciseMedia } from '@/components/shared/ExerciseMedia';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useAuth } from '@/features/auth/context/AuthContext';
+import { AdaptiveScheduleSheet } from '@/features/routines/components/AdaptiveScheduleSheet';
+import { useAdaptiveSchedule } from '@/features/routines/hooks/useAdaptiveSchedule';
+import { buildCombinedCatchUpBlocks } from '@/lib/adaptive-schedule';
 import { ApiClientError, apiRequest } from '@/lib/api-client';
 import type {
   AnalyticsSummary,
@@ -29,7 +33,6 @@ import type {
 } from '@/lib/types';
 import { cn, formatWeight } from '@/lib/utils';
 
-const DAY_LETTERS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 const MONTH_NAMES = [
   'ENERO',
   'FEBRERO',
@@ -98,6 +101,8 @@ export function HomePage() {
   const unit = user?.profile?.preferredUnit ?? 'KG';
   const targetDaysPerWeek = user?.profile?.daysPerWeek ?? 4;
 
+  const [scheduleSheetOpen, setScheduleSheetOpen] = useState(false);
+
   const { data: activeWorkout } = useQuery({
     queryKey: ['active-workout'],
     queryFn: async () => {
@@ -136,6 +141,17 @@ export function HomePage() {
     },
   });
 
+  const {
+    schedule,
+    toggleTrainingDay,
+    toggleSkipToday,
+    dismissMissedRoutine,
+    resetWeekAdjustments,
+  } = useAdaptiveSchedule({
+    routines,
+    history: recentWorkouts,
+  });
+
   const startWorkoutMutation = useMutation({
     mutationFn: async (routineId: string) =>
       apiRequest('/workouts/start', {
@@ -153,42 +169,37 @@ export function HomePage() {
     },
   });
 
-  // Construir tira semanal (últimos 7 días terminando en hoy)
-  const weekStrip = useMemo(() => {
-    const trainedDateKeys = new Set(
-      recentWorkouts.map((w) => {
-        const d = new Date(w.startedAt);
-        return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-      }),
-    );
+  const startCombinedMutation = useMutation({
+    mutationFn: async () => {
+      const maxExercises = (user?.profile?.sessionDurationMin ?? 60) <= 45 ? 5 : 7;
+      const combined = buildCombinedCatchUpBlocks(
+        schedule.pendingRoutines,
+        maxExercises,
+      );
+      await apiRequest('/workouts/start', {
+        method: 'POST',
+        body: { title: combined.title },
+      });
+      return combined;
+    },
+    onSuccess: (combined) => {
+      void queryClient.invalidateQueries({ queryKey: ['active-workout'] });
+      navigate('/entrenar', {
+        state: { restructuredBlocks: combined.blocks },
+      });
+    },
+    onError: (err) => {
+      if (err instanceof ApiClientError && err.status === 409) {
+        const combined = buildCombinedCatchUpBlocks(schedule.pendingRoutines, 6);
+        navigate('/entrenar', {
+          state: { restructuredBlocks: combined.blocks },
+        });
+      }
+    },
+  });
 
-    const today = new Date();
-    return Array.from({ length: 7 }, (_, idx) => {
-      const d = new Date(today);
-      d.setDate(today.getDate() - (6 - idx));
-      const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-      return {
-        key,
-        letter: DAY_LETTERS[d.getDay()] ?? 'D',
-        dayNum: d.getDate(),
-        isToday: idx === 6,
-        trained: trainedDateKeys.has(key),
-      };
-    });
-  }, [recentWorkouts]);
-
-  // Determinar la rutina sugerida para hoy (rota según entrenamientos completados)
-  const featuredRoutine = useMemo(() => {
-    if (routines.length === 0) return null;
-    const completedCount = summary?.totalCompletedWorkouts ?? 0;
-    return routines[completedCount % routines.length] ?? routines[0] ?? null;
-  }, [routines, summary?.totalCompletedWorkouts]);
-
-  const featuredLetter = useMemo(() => {
-    if (!featuredRoutine) return 'A';
-    const idx = routines.findIndex((r) => r.id === featuredRoutine.id);
-    return String.fromCharCode(65 + (Math.max(0, idx) % 26));
-  }, [featuredRoutine, routines]);
+  const featuredRoutine = schedule.todayRoutine;
+  const featuredLetter = schedule.todayRoutineLetter ?? 'A';
 
   const now = new Date();
   const currentMonthLabel = `${MONTH_NAMES[now.getMonth()]} ${now.getFullYear()}`;
@@ -207,34 +218,44 @@ export function HomePage() {
       ? summary.monthlyProgress[summary.monthlyProgress.length - 1]
       : null;
 
+  const isBusy =
+    startWorkoutMutation.isPending || startCombinedMutation.isPending;
+
   return (
     <div className="space-y-6">
-      {/* Tira de calendario semanal estilo Aura Fit Pro */}
+      {/* Tira de calendario semanal adaptativa (L-D) */}
       <section className="rounded-3xl border border-border/80 bg-card/85 p-3 shadow-[0_6px_24px_-6px_rgba(17,24,39,0.05)] dark:bg-card/70">
         <div className="flex items-center justify-between gap-1">
-          <div className="flex min-w-[54px] flex-col items-center justify-center rounded-2xl border border-border/70 bg-secondary/80 px-2 py-2">
+          <button
+            type="button"
+            onClick={() => setScheduleSheetOpen(true)}
+            title="Configurar días y reprogramación"
+            className="flex min-w-[54px] flex-col items-center justify-center rounded-2xl border border-border/70 bg-secondary/80 px-2 py-2 transition-colors hover:border-champagne/40"
+          >
             <div className="flex items-center gap-0.5 text-champagne">
               <Flame className="h-3.5 w-3.5 fill-champagne" />
               <span className="font-numeric text-xs font-extrabold">
-                {summary?.workoutsLast7Days ?? 0}
+                {schedule.completedThisWeekCount}/{schedule.plannedThisWeekCount || targetDaysPerWeek}
               </span>
             </div>
             <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
               {activeWeeks} {activeWeeks === 1 ? 'sem' : 'sems'}
             </span>
-          </div>
+          </button>
 
           <div className="grid flex-1 grid-cols-7 gap-1">
-            {weekStrip.map((day) => (
+            {schedule.days.map((day) => (
               <button
-                key={day.key}
+                key={day.dateKey}
                 type="button"
-                onClick={() => navigate('/progreso')}
+                onClick={() => setScheduleSheetOpen(true)}
                 className={cn(
                   'flex flex-col items-center justify-center rounded-2xl py-1.5 transition-all active:scale-95',
                   day.isToday
                     ? 'bg-champagne text-champagne-foreground shadow-[0_4px_14px_rgba(200,155,83,0.32)]'
-                    : 'hover:bg-secondary/70',
+                    : day.status === 'MISSED'
+                      ? 'bg-amber-500/10 hover:bg-amber-500/20'
+                      : 'hover:bg-secondary/70',
                 )}
               >
                 <span
@@ -242,10 +263,12 @@ export function HomePage() {
                     'text-[9px] font-bold uppercase tracking-wider',
                     day.isToday
                       ? 'text-champagne-foreground/90'
-                      : 'text-muted-foreground',
+                      : day.status === 'MISSED'
+                        ? 'text-amber-500'
+                        : 'text-muted-foreground',
                   )}
                 >
-                  {day.isToday ? 'HOY' : day.letter}
+                  {day.isToday ? 'HOY' : day.short}
                 </span>
                 <span
                   className={cn(
@@ -260,9 +283,15 @@ export function HomePage() {
                     'mt-1 h-1.5 w-1.5 rounded-full',
                     day.isToday
                       ? 'bg-champagne-foreground'
-                      : day.trained
+                      : day.status === 'COMPLETED'
                         ? 'bg-glacier shadow-[0_0_6px_rgba(56,189,248,0.65)]'
-                        : 'bg-transparent',
+                        : day.status === 'MISSED'
+                          ? 'bg-amber-500'
+                          : day.status === 'RESCHEDULED'
+                            ? 'bg-glacier/80 ring-2 ring-glacier/30'
+                            : day.status === 'UPCOMING'
+                              ? 'bg-champagne/60'
+                              : 'bg-transparent',
                   )}
                 />
               </button>
@@ -270,6 +299,45 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Aviso adaptativo si faltaste algún día esta semana */}
+      {routines.length > 0 && schedule.missedRoutinesCount > 0 && !activeWorkout && (
+        <Card className="border-champagne/45 bg-gradient-to-r from-champagne-soft/75 via-card to-card p-3.5 dark:from-champagne/15">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-champagne text-champagne-foreground">
+                <CalendarClock className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-[0.09em] text-champagne">
+                  Ajuste automático por día faltado
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-foreground">
+                  {schedule.todaySkippedManually ? (
+                    <>
+                      Reprogramamos tu sesión de hoy para el{' '}
+                      <strong>{schedule.nextAvailableDayLabel ?? 'próximo día libre'}</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Faltaste el <strong>{schedule.missedDayLabels[0]}</strong>. Hoy te mostramos esa rutina (
+                      <strong>{featuredLetter}</strong>) y reacomodamos el resto de tu semana.
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setScheduleSheetOpen(true)}
+              className="shrink-0 rounded-full border border-champagne/40 bg-card px-2.5 py-1 text-[11px] font-bold text-champagne transition-colors hover:bg-champagne hover:text-champagne-foreground"
+            >
+              Ajustar
+            </button>
+          </div>
+        </Card>
+      )}
 
       {/* Banner si hay sesión activa en curso */}
       {activeWorkout && (
@@ -306,8 +374,15 @@ export function HomePage() {
             <h2 className="font-display text-xl font-bold tracking-tight text-foreground">
               Mi entrenamiento
             </h2>
-            <Badge tone="gold" className="text-[10px] uppercase tracking-wider">
-              Vigente
+            <Badge
+              tone={schedule.todayIsRecovery ? 'glacier' : 'gold'}
+              className="text-[10px] uppercase tracking-wider"
+            >
+              {schedule.todaySkippedManually
+                ? 'Reprogramado'
+                : schedule.todayIsRecovery
+                  ? 'Recuperar hoy'
+                  : 'Vigente'}
             </Badge>
           </div>
           <button
@@ -323,6 +398,37 @@ export function HomePage() {
         {loadingRoutines ? (
           <Card className="flex items-center justify-center py-12">
             <Loader2 className="h-6 w-6 animate-spin text-champagne" />
+          </Card>
+        ) : schedule.todaySkippedManually ? (
+          <Card className="space-y-4 p-5 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-champagne-soft text-champagne dark:bg-champagne/15">
+              <CalendarClock className="h-6 w-6" />
+            </div>
+            <div>
+              <h3 className="font-display text-base font-bold text-foreground">
+                Hoy marcado como descanso / reprogramado
+              </h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Tu rutina pendiente se movió automáticamente para{' '}
+                <strong className="text-foreground">
+                  {schedule.nextAvailableDayLabel ?? 'tu próxima ida al gimnasio'}
+                </strong>
+                .
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button size="default" className="flex-1" onClick={toggleSkipToday}>
+                Al final sí entreno hoy
+              </Button>
+              <Button
+                size="default"
+                variant="secondary"
+                className="flex-1"
+                onClick={() => setScheduleSheetOpen(true)}
+              >
+                Ver semana reestructurada
+              </Button>
+            </div>
           </Card>
         ) : featuredRoutine ? (
           <Card className="space-y-4 p-4">
@@ -357,6 +463,14 @@ export function HomePage() {
                     <Dumbbell className="h-3.5 w-3.5 text-champagne" />
                     {featuredRoutine.exercises.length} ejercicios
                   </span>
+                  {schedule.todayIsRecovery && schedule.missedDayLabels[0] && (
+                    <>
+                      <span className="h-1 w-1 rounded-full bg-border" />
+                      <span className="font-semibold text-glacier">
+                        Pendiente del {schedule.missedDayLabels[0]}
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -410,11 +524,11 @@ export function HomePage() {
             </div>
 
             {/* Acciones principales */}
-            <div className="space-y-2.5 pt-1">
+            <div className="space-y-2 pt-1">
               <Button
                 size="lg"
                 className="w-full"
-                disabled={startWorkoutMutation.isPending}
+                disabled={isBusy}
                 onClick={() => startWorkoutMutation.mutate(featuredRoutine.id)}
               >
                 {startWorkoutMutation.isPending ? (
@@ -422,17 +536,31 @@ export function HomePage() {
                 ) : (
                   <Play className="h-4 w-4 fill-current" />
                 )}
-                Iniciar entrenamiento
+                {schedule.todayIsRecovery
+                  ? 'Recuperar entrenamiento hoy'
+                  : 'Iniciar entrenamiento'}
               </Button>
-              <Button
-                size="default"
-                variant="secondary"
-                className="w-full"
-                onClick={() => navigate('/rutinas?generar=1')}
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Renovar o cambiar rutina
-              </Button>
+
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="w-full"
+                  onClick={() => setScheduleSheetOpen(true)}
+                >
+                  <CalendarClock className="h-3.5 w-3.5 text-champagne" />
+                  Reprogramar
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="w-full"
+                  onClick={() => navigate('/rutinas?generar=1')}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Cambiar rutina
+                </Button>
+              </div>
             </div>
           </Card>
         ) : (
@@ -580,7 +708,7 @@ export function HomePage() {
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
               Consulta animaciones paso a paso en español por músculo y equipo o arma una sesión rápida.
             </p>
-            <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-glacier group-hover:translate-x-0.5 transition-transform">
+            <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-glacier transition-transform group-hover:translate-x-0.5">
               Abrir catálogo
               <ArrowRight className="h-3.5 w-3.5" />
             </span>
@@ -607,13 +735,26 @@ export function HomePage() {
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
               Revisa tu volumen mensual, récords personales automáticos y curvas de fuerza por ejercicio.
             </p>
-            <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-champagne group-hover:translate-x-0.5 transition-transform">
+            <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-champagne transition-transform group-hover:translate-x-0.5">
               Ver mi progreso
               <ArrowRight className="h-3.5 w-3.5" />
             </span>
           </Card>
         </div>
       </section>
+
+      <AdaptiveScheduleSheet
+        open={scheduleSheetOpen}
+        onOpenChange={setScheduleSheetOpen}
+        schedule={schedule}
+        isStarting={isBusy}
+        onToggleTrainingDay={toggleTrainingDay}
+        onToggleSkipToday={toggleSkipToday}
+        onDismissMissedRoutine={dismissMissedRoutine}
+        onResetWeek={resetWeekAdjustments}
+        onStartRoutine={(routineId) => startWorkoutMutation.mutate(routineId)}
+        onStartCombinedSession={() => startCombinedMutation.mutate()}
+      />
     </div>
   );
 }
