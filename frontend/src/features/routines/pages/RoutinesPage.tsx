@@ -1,36 +1,43 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Calendar,
   ClipboardList,
   Clock,
+  Dumbbell,
   Edit3,
+  Layers,
   Loader2,
   Play,
   Plus,
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
+import { useAuth } from '@/features/auth/context/AuthContext';
 import { ApiClientError, apiRequest } from '@/lib/api-client';
-import type { Routine } from '@/lib/types';
+import type { AnalyticsSummary, Routine } from '@/lib/types';
+import { cn } from '@/lib/utils';
 import { RoutineGeneratorDialog } from '../components/RoutineGeneratorDialog';
 
+const LEVEL_LABELS: Record<string, string> = {
+  BEGINNER: 'Nivel Principiante',
+  INTERMEDIATE: 'Nivel Intermedio',
+  ADVANCED: 'Nivel Avanzado',
+};
+
 export function RoutinesPage() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
 
   const [generatorOpen, setGeneratorOpen] = useState(false);
+  const [filterTab, setFilterTab] = useState<'all' | 'generated' | 'custom'>('all');
   const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -47,6 +54,17 @@ export function RoutinesPage() {
       const res = await apiRequest<{ data: Routine[] }>('/routines');
       return res.data;
     },
+  });
+
+  const { data: summary } = useQuery({
+    queryKey: ['analytics-summary'],
+    queryFn: async () => {
+      const res = await apiRequest<{ data: AnalyticsSummary }>(
+        '/analytics/summary',
+      );
+      return res.data;
+    },
+    staleTime: 60_000,
   });
 
   const deleteMutation = useMutation({
@@ -81,47 +99,158 @@ export function RoutinesPage() {
     },
   });
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-extrabold tracking-tight">Mis Rutinas</h1>
-          <p className="text-sm text-muted-foreground">
-            Genera un split según tu deporte o crea tus propias sesiones.
-          </p>
-        </div>
+  const filteredRoutines = useMemo(() => {
+    if (filterTab === 'generated') {
+      return routines.filter((r) => r.source === 'GENERATED');
+    }
+    if (filterTab === 'custom') {
+      return routines.filter((r) => r.source === 'CUSTOM');
+    }
+    return routines;
+  }, [filterTab, routines]);
 
-        <div className="flex gap-2">
-          <Button size="sm" onClick={() => setGeneratorOpen(true)}>
-            <Sparkles className="h-4 w-4" />
-            Sugerir plan
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => navigate('/rutinas/nueva')}
+  const weeklyStats = useMemo(() => {
+    const uniqueExercises = new Set<string>();
+    let totalSets = 0;
+    let totalMinutes = 0;
+    for (const routine of routines) {
+      totalMinutes += routine.estimatedMinutes ?? 45;
+      for (const item of routine.exercises) {
+        uniqueExercises.add(item.exerciseId);
+        totalSets += item.targetSets;
+      }
+    }
+    return {
+      totalSets,
+      totalMinutes,
+      uniqueExercisesCount: uniqueExercises.size,
+    };
+  }, [routines]);
+
+  const daysTarget = user?.profile?.daysPerWeek ?? Math.max(3, routines.length || 3);
+  const doneThisWeek = Math.min(daysTarget, summary?.workoutsLast7Days ?? 0);
+  const weeklyPct = Math.round((doneThisWeek / Math.max(1, daysTarget)) * 100);
+  const activeSplitTitle =
+    routines.find((r) => r.splitName)?.splitName ??
+    'Plan de Fuerza & Acondicionamiento';
+
+  return (
+    <div className="space-y-5">
+      {/* Selector superior estilo cápsula Aura Fit Pro */}
+      <div className="grid grid-cols-3 gap-1 rounded-full border border-border/80 bg-secondary/75 p-1">
+        {(
+          [
+            { id: 'all', label: 'Todas' },
+            { id: 'generated', label: 'Plan Semanal' },
+            { id: 'custom', label: 'Propias' },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setFilterTab(tab.id)}
+            className={cn(
+              'rounded-full py-2 text-xs font-semibold transition-all',
+              filterTab === tab.id
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
           >
-            <Plus className="h-4 w-4" />
-            Crear
-          </Button>
-        </div>
+            {tab.label}
+          </button>
+        ))}
       </div>
 
+      {/* Tarjeta de plan activo del microciclo */}
+      <Card className="space-y-4 p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Badge tone="gold" className="text-[10px] uppercase tracking-wider">
+                Activo
+              </Badge>
+              <span className="text-[11px] font-medium text-muted-foreground">
+                Frecuencia configurada
+              </span>
+            </div>
+            <h2 className="font-display mt-2 text-lg font-extrabold leading-snug text-foreground">
+              {activeSplitTitle}
+            </h2>
+            <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1">
+                <Calendar className="h-3.5 w-3.5 text-champagne" />
+                {daysTarget} {daysTarget === 1 ? 'día' : 'días'}/semana
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Layers className="h-3.5 w-3.5 text-champagne" />
+                {LEVEL_LABELS[user?.profile?.experienceLevel ?? 'INTERMEDIATE']}
+              </span>
+            </div>
+          </div>
+
+          <Button
+            size="sm"
+            variant="champagne"
+            onClick={() => setGeneratorOpen(true)}
+            className="shrink-0"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Sugerir
+          </Button>
+        </div>
+
+        <div className="rounded-2xl border border-border/60 bg-secondary/50 p-3">
+          <div className="mb-1.5 flex items-center justify-between text-xs">
+            <span className="text-muted-foreground">Progreso semanal</span>
+            <span className="font-numeric font-bold text-champagne">
+              {doneThisWeek} de {daysTarget} días completados
+            </span>
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-surface-elevated">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-champagne/80 to-champagne transition-all duration-500"
+              style={{ width: `${Math.max(8, weeklyPct)}%` }}
+            />
+          </div>
+        </div>
+      </Card>
+
       {actionError && (
-        <div className="rounded-2xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
+        <div className="rounded-2xl border border-destructive/40 bg-destructive/15 px-4 py-3 text-sm font-medium text-destructive">
           {actionError}
         </div>
       )}
 
+      {/* Encabezado de microciclo */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h3 className="font-display text-lg font-bold tracking-tight text-foreground">
+            Estructura del Microciclo
+          </h3>
+          <Badge tone="secondary" className="font-numeric">
+            {filteredRoutines.length}
+          </Badge>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate('/rutinas/nueva')}
+          className="inline-flex items-center gap-1 text-xs font-bold text-champagne hover:underline"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Nueva rutina
+        </button>
+      </div>
+
+      {/* Listado de rutinas A, B, C, D... */}
       {isLoading ? (
         <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          <Loader2 className="h-6 w-6 animate-spin text-champagne" />
         </div>
-      ) : routines.length === 0 ? (
+      ) : filteredRoutines.length === 0 ? (
         <EmptyState
           icon={<ClipboardList className="h-6 w-6" />}
-          title="Aún no tienes rutinas cargadas"
-          description="Genera una sugerencia semanal adaptada a tu deporte, días y tiempo, o arma una rutina desde cero."
+          title="Aún no tienes rutinas en esta vista"
+          description="Genera un split semanal adaptado a tu deporte, días y duración, o arma una rutina desde cero."
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <Button onClick={() => setGeneratorOpen(true)}>
@@ -139,108 +268,190 @@ export function RoutinesPage() {
           }
         />
       ) : (
-        <div className="space-y-3">
-          {routines.map((routine) => (
-            <Card key={routine.id} className="overflow-hidden">
-              <CardHeader className="pb-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                      <Badge
-                        tone={
-                          routine.source === 'GENERATED' ? 'primary' : 'secondary'
-                        }
-                        className="text-[10px]"
-                      >
-                        {routine.source === 'GENERATED'
-                          ? 'Sugerida'
-                          : 'Personalizada'}
-                      </Badge>
-                      {routine.splitName && (
-                        <span className="truncate text-[11px] font-medium text-muted-foreground">
-                          {routine.splitName}
-                        </span>
-                      )}
-                    </div>
-                    <CardTitle className="truncate">{routine.name}</CardTitle>
-                    {routine.description && (
-                      <CardDescription className="mt-0.5 line-clamp-2 text-xs">
-                        {routine.description}
-                      </CardDescription>
-                    )}
+        <div className="space-y-3.5">
+          {filteredRoutines.map((routine, index) => {
+            const letter = String.fromCharCode(65 + (index % 26));
+            const totalSets = routine.exercises.reduce(
+              (acc, ex) => acc + ex.targetSets,
+              0,
+            );
+            const muscleTags = Array.from(
+              new Set(routine.exercises.map((e) => e.exercise.targetMuscleEs)),
+            ).slice(0, 4);
+
+            return (
+              <Card key={routine.id} className="overflow-hidden p-4">
+                <div className="flex items-start gap-3.5">
+                  <div className="font-display flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-champagne/30 bg-champagne-soft text-base font-extrabold text-champagne dark:bg-champagne/15">
+                    {letter}
                   </div>
 
-                  {routine.estimatedMinutes && (
-                    <Badge tone="outline" className="shrink-0">
-                      <Clock className="h-3 w-3" />
-                      {routine.estimatedMinutes}m
-                    </Badge>
-                  )}
-                </div>
-              </CardHeader>
-
-              <CardContent className="space-y-3">
-                <div className="space-y-1 rounded-xl bg-background/50 p-2.5">
-                  {routine.exercises.slice(0, 5).map((item, idx) => (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between gap-2 text-xs"
-                    >
-                      <span className="truncate text-foreground/90">
-                        {idx + 1}. {item.exercise.nameEs}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.09em] text-champagne">
+                        {routine.dayNumber ? `DÍA ${routine.dayNumber}` : `SESIÓN ${letter}`} ·{' '}
+                        {routine.source === 'GENERATED' ? 'PLAN SUGERIDO' : 'PERSONALIZADA'}
                       </span>
-                      <span className="shrink-0 font-semibold text-muted-foreground">
-                        {item.targetSets}×{item.minReps}-{item.maxReps}
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/rutinas/${routine.id}/editar`)}
+                          title="Editar rutina"
+                          aria-label={`Editar ${routine.name}`}
+                          className="flex h-8 w-8 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `¿Eliminar la rutina "${routine.name}"? Tu historial previo se mantendrá intacto.`,
+                              )
+                            ) {
+                              deleteMutation.mutate(routine.id);
+                            }
+                          }}
+                          title="Eliminar rutina"
+                          aria-label={`Eliminar ${routine.name}`}
+                          className="flex h-8 w-8 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <h4 className="font-display mt-0.5 truncate text-base font-bold text-foreground">
+                      {routine.name}
+                    </h4>
+
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="h-3.5 w-3.5 text-champagne" />
+                        {routine.estimatedMinutes ?? 45} min
+                      </span>
+                      <span>·</span>
+                      <span className="inline-flex items-center gap-1">
+                        <Dumbbell className="h-3.5 w-3.5 text-champagne" />
+                        {routine.exercises.length} ejercicios
                       </span>
                     </div>
-                  ))}
-                  {routine.exercises.length > 5 && (
-                    <p className="pt-1 text-[11px] text-muted-foreground">
-                      +{routine.exercises.length - 5} ejercicios más
-                    </p>
-                  )}
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                {/* Chips musculares */}
+                {muscleTags.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {muscleTags.map((muscle) => (
+                      <span
+                        key={muscle}
+                        className="rounded-lg border border-border/70 bg-secondary/75 px-2.5 py-1 text-[11px] font-medium text-muted-foreground"
+                      >
+                        {muscle}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* Resumen rápido de ejercicios */}
+                {routine.exercises.length > 0 && (
+                  <div className="mt-3 space-y-1 rounded-2xl border border-border/50 bg-secondary/40 p-2.5">
+                    {routine.exercises.slice(0, 4).map((item, idx) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-2 text-xs"
+                      >
+                        <span className="truncate text-foreground/90">
+                          {idx + 1}. {item.exercise.nameEs}
+                        </span>
+                        <span className="font-numeric shrink-0 font-semibold text-muted-foreground">
+                          {item.targetSets}×{item.minReps}-{item.maxReps}
+                        </span>
+                      </div>
+                    ))}
+                    {routine.exercises.length > 4 && (
+                      <p className="pt-0.5 text-[11px] text-muted-foreground">
+                        +{routine.exercises.length - 4} ejercicios más
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Pie de tarjeta con series totales + botón Iniciar sesión */}
+                <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-border/60 pt-3">
+                  <div className="text-xs text-muted-foreground">
+                    <strong className="font-numeric text-foreground">
+                      {totalSets} series
+                    </strong>{' '}
+                    totales
+                  </div>
+
                   <Button
-                    className="flex-1"
+                    size="sm"
                     disabled={startWorkoutMutation.isPending}
                     onClick={() => startWorkoutMutation.mutate(routine.id)}
                   >
-                    <Play className="h-4 w-4 fill-current" />
-                    Iniciar entrenamiento
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="icon"
-                    title="Editar rutina"
-                    onClick={() => navigate(`/rutinas/${routine.id}/editar`)}
-                  >
-                    <Edit3 className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    title="Eliminar rutina"
-                    className="text-muted-foreground hover:text-destructive"
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          `¿Eliminar la rutina "${routine.name}"? Tu historial previo se mantendrá intacto.`,
-                        )
-                      ) {
-                        deleteMutation.mutate(routine.id);
-                      }
-                    }}
-                  >
-                    <Trash2 className="h-4 w-4" />
+                    <Play className="h-3.5 w-3.5 fill-current" />
+                    Iniciar sesión
                   </Button>
                 </div>
-              </CardContent>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
       )}
+
+      {/* Volumen Total Semanal */}
+      {routines.length > 0 && (
+        <section className="space-y-3 pt-1">
+          <div className="flex items-center justify-between">
+            <h3 className="font-display text-base font-bold text-foreground">
+              Volumen Total Semanal
+            </h3>
+            <span className="font-numeric text-xs font-bold text-champagne">
+              {weeklyStats.totalSets} Series / Sem
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Card className="flex flex-col items-center p-4 text-center">
+              <div className="font-numeric flex h-12 w-12 items-center justify-center rounded-full border border-champagne/40 bg-champagne-soft text-lg font-extrabold text-champagne dark:bg-champagne/15">
+                {routines.length}
+              </div>
+              <p className="mt-2 text-xs font-bold text-foreground">
+                Rutinas Semanales
+              </p>
+              <p className="font-numeric mt-0.5 text-[11px] text-muted-foreground">
+                ~{weeklyStats.totalMinutes} min activos
+              </p>
+            </Card>
+
+            <Card className="flex flex-col items-center p-4 text-center">
+              <div className="font-numeric flex h-12 w-12 items-center justify-center rounded-full border border-glacier/35 bg-sky-50 text-lg font-extrabold text-sky-700 dark:bg-glacier/15 dark:text-glacier">
+                {weeklyStats.uniqueExercisesCount}
+              </div>
+              <p className="mt-2 text-xs font-bold text-foreground">
+                Ejercicios Distintos
+              </p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                Variedad balanceada
+              </p>
+            </Card>
+          </div>
+        </section>
+      )}
+
+      {/* CTA inferior crear nueva rutina */}
+      <Button
+        variant="outline"
+        size="lg"
+        className="w-full border-dashed"
+        onClick={() => navigate('/rutinas/nueva')}
+      >
+        <Plus className="h-4 w-4 text-champagne" />
+        Crear nueva rutina personalizada
+      </Button>
 
       <RoutineGeneratorDialog
         open={generatorOpen}

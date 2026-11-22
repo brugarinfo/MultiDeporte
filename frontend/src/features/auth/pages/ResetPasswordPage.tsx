@@ -64,12 +64,12 @@ export function ResetPasswordPage() {
         <img
           src="/icons/icon-192.png"
           alt="Multideporte"
-          className="mb-3 h-16 w-16 rounded-[20px] shadow-lg shadow-primary/25"
+          className="mb-3 h-16 w-16 rounded-[20px] shadow-lg ring-1 ring-border/70"
         />
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+        <h1 className="font-display text-2xl font-extrabold tracking-tight text-foreground">
           Nueva contraseña
         </h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-muted-foreground">
           Por seguridad cerraremos todas tus sesiones anteriores al guardar
         </p>
       </div>
@@ -84,7 +84,7 @@ export function ResetPasswordPage() {
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
+              <div className="rounded-2xl border border-destructive/40 bg-destructive/15 px-3.5 py-2.5 text-sm font-medium text-destructive">
                 {error}
               </div>
             )}
@@ -139,7 +139,7 @@ export function ResetPasswordPage() {
             <p className="pt-2 text-center text-sm text-muted-foreground">
               <Link
                 to="/recuperar-contrasena"
-                className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                className="inline-flex items-center gap-1 font-semibold text-champagne hover:underline"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Solicitar otro enlace

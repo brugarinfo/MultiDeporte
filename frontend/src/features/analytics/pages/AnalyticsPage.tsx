@@ -1,22 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Activity,
-  Award,
   BarChart3,
   Calendar,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
   Clock,
+  Dumbbell,
   Flame,
   Loader2,
   Trash2,
   TrendingDown,
   TrendingUp,
   Trophy,
+  Zap,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Area,
   AreaChart,
@@ -30,6 +31,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { useTheme } from '@/app/context/ThemeContext';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -59,14 +61,19 @@ import {
   fromKgToUnit,
 } from '@/lib/utils';
 
-const LIGHT_TOOLTIP_STYLE = {
-  backgroundColor: '#ffffff',
-  border: '1px solid #e2e8f0',
-  borderRadius: '14px',
-  fontSize: '12px',
-  boxShadow: '0 8px 20px rgba(15,23,42,0.08)',
-  color: '#0f172a',
-};
+const WEEKDAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+
+function getInitialsCode(name: string): string {
+  const words = name
+    .replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length > 2);
+  if (words.length >= 2) {
+    return `${words[0]![0]}${words[1]![0]}`.toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase();
+}
 
 function HistorySessionCard({
   session,
@@ -93,7 +100,6 @@ function HistorySessionCard({
     staleTime: 1000 * 60 * 5,
   });
 
-  // Agrupar series por ejercicio al expandir
   const setsByExercise = (detail?.sets ?? []).reduce<
     Array<{ exerciseId: string; nameEs: string; sets: WorkoutSession['sets'] }>
   >((acc, set) => {
@@ -111,96 +117,108 @@ function HistorySessionCard({
   }, []);
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <div className="flex items-start justify-between gap-2">
+    <Card className="overflow-hidden">
+      <div className="p-4">
+        <div className="flex items-start justify-between gap-2.5">
           <button
             type="button"
             onClick={() => setExpanded((prev) => !prev)}
-            className="min-w-0 flex-1 text-left"
+            className="flex min-w-0 flex-1 items-start gap-3 text-left"
           >
-            <CardTitle className="flex items-center gap-1.5 text-sm">
-              <span className="truncate">{session.title}</span>
-              {expanded ? (
-                <ChevronUp className="h-4 w-4 shrink-0 text-slate-400" />
-              ) : (
-                <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
-              )}
-            </CardTitle>
-            <CardDescription className="text-xs">
-              {formatFullDate(session.startedAt)} ·{' '}
-              {formatDuration(session.durationSeconds)}
-            </CardDescription>
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-champagne/30 bg-champagne-soft text-champagne dark:bg-champagne/15">
+              <Check className="h-4 w-4 stroke-[2.5]" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <h4 className="font-display truncate text-sm font-bold text-foreground">
+                  {session.title}
+                </h4>
+                {expanded ? (
+                  <ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                )}
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {formatFullDate(session.startedAt)} · {session.totalSets}{' '}
+                {session.totalSets === 1 ? 'serie' : 'series'}
+              </p>
+            </div>
           </button>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            {session.prCount > 0 && (
-              <Badge tone="gold" className="text-[10px]">
-                <Trophy className="h-3 w-3" />
-                {session.prCount} PR
-              </Badge>
-            )}
-            <Badge tone="secondary" className="text-[10px]">
-              {formatWeight(session.totalVolumeKg, unit)}
-            </Badge>
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="text-right">
+              <p className="font-numeric text-xs font-bold text-foreground">
+                {formatDuration(session.durationSeconds)}
+              </p>
+              <p className="font-numeric text-xs font-bold text-champagne">
+                {formatWeight(session.totalVolumeKg, unit)}
+              </p>
+            </div>
+
             <button
               type="button"
               disabled={isDeleting}
               onClick={() => onDelete(session)}
               title="Eliminar entrenamiento del historial"
               aria-label={`Eliminar ${session.title}`}
-              className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-red-50 hover:text-destructive disabled:opacity-50"
+              className="flex h-8 w-8 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive disabled:opacity-50"
             >
               <Trash2 className="h-4 w-4" />
             </button>
           </div>
         </div>
-      </CardHeader>
 
-      <CardContent className="pt-0">
-        <p className="text-xs text-muted-foreground">
-          {session.totalSets} {session.totalSets === 1 ? 'serie' : 'series'} ·{' '}
-          {session.exerciseNamesEs.slice(0, 4).join(', ')}
-          {session.exerciseNamesEs.length > 4
-            ? ` y ${session.exerciseNamesEs.length - 4} más`
-            : ''}
-        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {session.prCount > 0 && (
+            <Badge tone="gold" className="text-[10px]">
+              <Trophy className="h-3 w-3" />
+              {session.prCount} PR
+            </Badge>
+          )}
+          <span className="truncate text-xs text-muted-foreground">
+            {session.exerciseNamesEs.slice(0, 4).join(', ')}
+            {session.exerciseNamesEs.length > 4
+              ? ` y ${session.exerciseNamesEs.length - 4} más`
+              : ''}
+          </span>
+        </div>
 
         {expanded && (
-          <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+          <div className="mt-3 space-y-2 border-t border-border/70 pt-3">
             {loadingDetail ? (
-              <div className="flex items-center gap-2 py-2 text-xs text-slate-400">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+              <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-champagne" />
                 Cargando detalle de series...
               </div>
             ) : setsByExercise.length === 0 ? (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-muted-foreground">
                 Sin series registradas en esta sesión.
               </p>
             ) : (
               setsByExercise.map((group) => (
                 <div
                   key={group.exerciseId}
-                  className="rounded-2xl bg-slate-50 p-2.5"
+                  className="rounded-2xl border border-border/60 bg-secondary/50 p-3"
                 >
-                  <p className="mb-1.5 text-xs font-bold text-slate-800">
+                  <p className="font-display mb-1.5 text-xs font-bold text-foreground">
                     {group.nameEs}
                   </p>
                   <div className="space-y-1">
                     {group.sets.map((s) => (
                       <div
                         key={s.id}
-                        className="flex items-center justify-between text-xs text-slate-600"
+                        className="flex items-center justify-between text-xs text-muted-foreground"
                       >
                         <span>
                           Serie {s.setNumber}:{' '}
-                          <strong className="text-slate-900">
+                          <strong className="font-numeric text-foreground">
                             {s.inputWeight} {s.inputUnit.toLowerCase()} × {s.reps}
                           </strong>
                         </span>
-                        <span className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                        <span className="font-numeric flex items-center gap-1.5 text-[11px]">
                           {s.isPersonalRecord && (
-                            <span className="font-bold text-amber-600">PR</span>
+                            <span className="font-bold text-champagne">PR</span>
                           )}
                           1RM ~{formatWeight(s.estimated1RmKg, unit)}
                         </span>
@@ -212,22 +230,51 @@ function HistorySessionCard({
             )}
           </div>
         )}
-      </CardContent>
+      </div>
     </Card>
   );
 }
 
 export function AnalyticsPage() {
   const { user } = useAuth();
+  const { isDark } = useTheme();
   const queryClient = useQueryClient();
   const unit: WeightUnit = user?.profile?.preferredUnit ?? 'KG';
   const unitLabel = unit.toLowerCase();
+  const targetDaysPerWeek = user?.profile?.daysPerWeek ?? 4;
 
   const [selectedExerciseId, setSelectedExerciseId] = useState<string>('');
   const [rangeDays, setRangeDays] = useState<number | undefined>(90);
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>('');
   const [historyMonthFilter, setHistoryMonthFilter] = useState<string>('');
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  const tooltipStyle = useMemo(
+    () =>
+      isDark
+        ? {
+            backgroundColor: '#191c22',
+            border: '1px solid #2e3440',
+            borderRadius: '14px',
+            fontSize: '12px',
+            color: '#e8eaf2',
+            boxShadow: '0 10px 26px rgba(0,0,0,0.45)',
+          }
+        : {
+            backgroundColor: '#ffffff',
+            border: '1px solid #e2e8f0',
+            borderRadius: '14px',
+            fontSize: '12px',
+            color: '#111827',
+            boxShadow: '0 8px 20px rgba(15,23,42,0.08)',
+          },
+    [isDark],
+  );
+
+  const gridStroke = isDark ? '#262b36' : '#e5e7eb';
+  const axisStroke = isDark ? '#949ba8' : '#6b7280';
+  const champagneBar = isDark ? '#e2b774' : '#855c14';
+  const glacierStroke = isDark ? '#38bdf8' : '#0284c7';
 
   const { data: summary, isLoading: loadingSummary } = useQuery({
     queryKey: ['analytics-summary'],
@@ -328,6 +375,37 @@ export function AnalyticsPage() {
     enabled: Boolean(selectedExerciseId),
   });
 
+  // Días entrenados de la semana actual (L-D)
+  const currentWeekChecks = useMemo(() => {
+    const now = new Date();
+    const dayOfWeek = now.getDay(); // 0=Dom, 1=Lun...
+    const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const monday = new Date(now);
+    monday.setHours(0, 0, 0, 0);
+    monday.setDate(now.getDate() + mondayOffset);
+
+    const trainedKeys = new Set(
+      history.map((w) => {
+        const d = new Date(w.startedAt);
+        return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+      }),
+    );
+
+    const todayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+
+    return WEEKDAY_LABELS.map((label, idx) => {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + idx);
+      const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+      return {
+        label,
+        key,
+        trained: trainedKeys.has(key),
+        isToday: key === todayKey,
+      };
+    });
+  }, [history]);
+
   const monthsList = summary?.monthlyProgress ?? [];
   const activeMonthIndex = monthsList.findIndex(
     (m) => m.monthKey === selectedMonthKey,
@@ -350,105 +428,157 @@ export function AnalyticsPage() {
     volumen: fromKgToUnit(pt.totalVolumeKg, unit),
   }));
 
+  const trainedThisWeek = currentWeekChecks.filter((d) => d.trained).length;
+  const weeklyGoalPct = Math.min(
+    100,
+    Math.round((trainedThisWeek / Math.max(1, targetDaysPerWeek)) * 100),
+  );
+
+  const totalDurationSeconds = monthsList.reduce(
+    (acc, m) => acc + m.totalDurationSeconds,
+    0,
+  );
+  const totalHours = (totalDurationSeconds / 3600).toFixed(1);
+  const avgSessionMin =
+    (summary?.totalCompletedWorkouts ?? 0) > 0
+      ? Math.round(
+          totalDurationSeconds / 60 / Math.max(1, summary?.totalCompletedWorkouts ?? 1),
+        )
+      : 0;
+
   if (loadingSummary) {
     return (
       <div className="flex justify-center py-12">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        <Loader2 className="h-6 w-6 animate-spin text-champagne" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-extrabold tracking-tight">
-          Evolución y Estadísticas
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Progreso mes a mes, gráficos por ejercicio, 1RM (Epley) e historial editable.
-        </p>
-      </div>
-
+    <div className="space-y-5">
       {feedback && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-700">
+        <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/15 px-4 py-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
           {feedback}
         </div>
       )}
 
-      {/* KPIs principales */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <Card>
-          <CardContent className="pt-4">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Flame className="h-3.5 w-3.5 text-primary" />
-              Sesiones
+      {/* Tarjeta de Racha Semanal estilo Aura Fit Pro */}
+      <Card className="space-y-3.5 p-4">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-champagne-soft text-champagne dark:bg-champagne/15">
+              <Flame className="h-5 w-5 fill-champagne" />
             </div>
-            <p className="mt-1 text-2xl font-extrabold">
-              {summary?.totalCompletedWorkouts ?? 0}
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              {summary?.workoutsLast7Days ?? 0} últimos 7 días
-            </p>
-          </CardContent>
-        </Card>
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-champagne">
+                Consistencia Semanal
+              </p>
+              <p className="font-display text-lg font-extrabold text-foreground">
+                {summary?.workoutsLast30Days ?? 0}{' '}
+                {(summary?.workoutsLast30Days ?? 0) === 1 ? 'sesión' : 'sesiones'}{' '}
+                en 30 días
+              </p>
+            </div>
+          </div>
 
-        <Card>
-          <CardContent className="pt-4">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Activity className="h-3.5 w-3.5 text-primary" />
-              Volumen total
-            </div>
-            <p className="mt-1 text-xl font-extrabold">
-              {fromKgToUnit(summary?.totalVolumeKg ?? 0, unit).toLocaleString(
-                'es-ES',
-              )}{' '}
-              <span className="text-xs font-semibold text-muted-foreground">
-                {unitLabel}
+          <Badge tone="gold" className="font-numeric">
+            <Zap className="h-3 w-3" />
+            {weeklyGoalPct}% Meta
+          </Badge>
+        </div>
+
+        <div className="flex items-center justify-between text-xs text-muted-foreground">
+          <span>
+            Esta semana:{' '}
+            <strong className="font-numeric text-foreground">
+              {trainedThisWeek}/{targetDaysPerWeek} días activos
+            </strong>
+          </span>
+          <span className="font-numeric font-bold text-champagne">
+            {summary?.totalPersonalRecords ?? 0} PRs totales
+          </span>
+        </div>
+
+        <div className="grid grid-cols-7 gap-1.5 text-center">
+          {currentWeekChecks.map((day) => (
+            <div key={day.key} className="flex flex-col items-center gap-1.5">
+              <span
+                className={cn(
+                  'text-[10px] font-bold',
+                  day.isToday ? 'text-champagne' : 'text-muted-foreground',
+                )}
+              >
+                {day.label}
               </span>
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              {summary?.totalSetsLogged ?? 0} series registradas
-            </p>
-          </CardContent>
+              <div
+                className={cn(
+                  'flex h-9 w-9 items-center justify-center rounded-xl border transition-all',
+                  day.trained
+                    ? 'border-champagne bg-champagne text-champagne-foreground shadow-sm'
+                    : day.isToday
+                      ? 'border-champagne/60 bg-champagne-soft/60 text-champagne dark:bg-champagne/15'
+                      : 'border-border/70 bg-secondary/60 text-muted-foreground/40',
+                )}
+              >
+                <Check className="h-4 w-4 stroke-[2.5]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {/* KPIs principales 2 columnas (Volumen Total + Tiempo Entrenado) */}
+      <div className="grid grid-cols-2 gap-3">
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-[0.09em] text-muted-foreground">
+              Volumen Total
+            </span>
+            <Dumbbell className="h-4 w-4 text-champagne" />
+          </div>
+          <p className="font-numeric mt-2 text-2xl font-extrabold tracking-tight text-foreground">
+            {fromKgToUnit(summary?.totalVolumeKg ?? 0, unit).toLocaleString(
+              'es-ES',
+            )}
+            <span className="ml-1 text-xs font-semibold text-muted-foreground">
+              {unitLabel}
+            </span>
+          </p>
+          <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-secondary/80 px-2.5 py-0.5 text-[11px] font-semibold text-champagne">
+            <TrendingUp className="h-3 w-3" />
+            {summary?.totalSetsLogged ?? 0} series
+          </p>
         </Card>
 
-        <Card>
-          <CardContent className="pt-4">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Trophy className="h-3.5 w-3.5 text-amber-500" />
-              Récords (PRs)
-            </div>
-            <p className="mt-1 text-2xl font-extrabold text-amber-600">
-              {summary?.totalPersonalRecords ?? 0}
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              Detección automática
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="pt-4">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Calendar className="h-3.5 w-3.5 text-primary" />
-              Últimos 30 días
-            </div>
-            <p className="mt-1 text-2xl font-extrabold">
-              {summary?.workoutsLast30Days ?? 0}
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              Entrenamientos
-            </p>
-          </CardContent>
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-[0.09em] text-muted-foreground">
+              Tiempo Entrenado
+            </span>
+            <Clock className="h-4 w-4 text-glacier" />
+          </div>
+          <p className="font-numeric mt-2 text-2xl font-extrabold tracking-tight text-foreground">
+            {totalHours}
+            <span className="ml-1 text-xs font-semibold text-muted-foreground">
+              hrs
+            </span>
+          </p>
+          <p className="mt-1.5 text-[11px] text-muted-foreground">
+            <strong className="font-numeric text-foreground">
+              {summary?.totalCompletedWorkouts ?? 0} sesiones
+            </strong>{' '}
+            · {avgSessionMin} min/prom.
+          </p>
         </Card>
       </div>
 
+      {/* Pestañas analíticas */}
       <Tabs defaultValue="mensual">
         <TabsList>
           <TabsTrigger value="mensual">Mes a mes</TabsTrigger>
           <TabsTrigger value="evolucion">Ejercicios</TabsTrigger>
           <TabsTrigger value="prs">PRs ({prs.length})</TabsTrigger>
-          <TabsTrigger value="historial">Historial ({history.length})</TabsTrigger>
+          <TabsTrigger value="historial">Historial</TabsTrigger>
         </TabsList>
 
         {/* TAB 1: PROGRESO MES A MES */}
@@ -464,7 +594,7 @@ export function AnalyticsPage() {
                       const prev = monthsList[activeMonthIndex - 1];
                       if (prev) setSelectedMonthKey(prev.monthKey);
                     }}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-35"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-secondary text-foreground transition-colors hover:border-champagne/40 disabled:opacity-35"
                     aria-label="Mes anterior"
                   >
                     <ChevronLeft className="h-4 w-4" />
@@ -486,7 +616,7 @@ export function AnalyticsPage() {
                       const next = monthsList[activeMonthIndex + 1];
                       if (next) setSelectedMonthKey(next.monthKey);
                     }}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-35"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-secondary text-foreground transition-colors hover:border-champagne/40 disabled:opacity-35"
                     aria-label="Mes siguiente"
                   >
                     <ChevronRight className="h-4 w-4" />
@@ -495,7 +625,6 @@ export function AnalyticsPage() {
               </CardHeader>
 
               <CardContent className="space-y-3">
-                {/* Chips rápidos de meses */}
                 <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
                   {monthsList.map((m) => (
                     <button
@@ -503,10 +632,10 @@ export function AnalyticsPage() {
                       type="button"
                       onClick={() => setSelectedMonthKey(m.monthKey)}
                       className={cn(
-                        'shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all',
+                        'shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all',
                         m.monthKey === activeMonth.monthKey
-                          ? 'bg-primary text-white shadow-sm'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
+                          ? 'bg-primary text-primary-foreground shadow-sm'
+                          : 'border border-border/70 bg-secondary/70 text-muted-foreground hover:text-foreground',
                       )}
                     >
                       {m.shortLabelEs}
@@ -514,22 +643,21 @@ export function AnalyticsPage() {
                   ))}
                 </div>
 
-                {/* Métricas del mes seleccionado */}
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  <div className="rounded-2xl bg-slate-50 p-3">
-                    <p className="text-[11px] font-semibold text-slate-500">
+                  <div className="rounded-2xl border border-border/60 bg-secondary/50 p-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                       Sesiones
                     </p>
-                    <p className="mt-0.5 text-xl font-extrabold text-slate-900">
+                    <p className="font-numeric mt-1 text-xl font-extrabold text-foreground">
                       {activeMonth.sessionsCount}
                     </p>
                   </div>
 
-                  <div className="rounded-2xl bg-slate-50 p-3">
-                    <p className="text-[11px] font-semibold text-slate-500">
-                      Volumen mensual
+                  <div className="rounded-2xl border border-border/60 bg-secondary/50 p-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                      Volumen
                     </p>
-                    <p className="mt-0.5 text-lg font-extrabold text-slate-900">
+                    <p className="font-numeric mt-1 text-lg font-extrabold text-foreground">
                       {formatWeight(activeMonth.totalVolumeKg, unit)}
                     </p>
                     {activeMonth.deltaVolumePct !== null && (
@@ -537,8 +665,8 @@ export function AnalyticsPage() {
                         className={cn(
                           'mt-0.5 inline-flex items-center gap-0.5 text-[10px] font-bold',
                           activeMonth.deltaVolumePct >= 0
-                            ? 'text-emerald-600'
-                            : 'text-red-600',
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-destructive',
                         )}
                       >
                         {activeMonth.deltaVolumePct >= 0 ? (
@@ -547,29 +675,28 @@ export function AnalyticsPage() {
                           <TrendingDown className="h-3 w-3" />
                         )}
                         {activeMonth.deltaVolumePct >= 0 ? '+' : ''}
-                        {activeMonth.deltaVolumePct}% vs mes ant.
+                        {activeMonth.deltaVolumePct}% vs ant.
                       </span>
                     )}
                   </div>
 
-                  <div className="rounded-2xl bg-slate-50 p-3">
-                    <p className="text-[11px] font-semibold text-slate-500">
+                  <div className="rounded-2xl border border-border/60 bg-secondary/50 p-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                       Series / PRs
                     </p>
-                    <p className="mt-0.5 text-lg font-extrabold text-slate-900">
+                    <p className="font-numeric mt-1 text-lg font-extrabold text-foreground">
                       {activeMonth.totalSets}{' '}
-                      <span className="text-xs font-bold text-amber-600">
+                      <span className="text-xs font-bold text-champagne">
                         · {activeMonth.prCount} PR
                       </span>
                     </p>
                   </div>
 
-                  <div className="rounded-2xl bg-slate-50 p-3">
-                    <p className="flex items-center gap-1 text-[11px] font-semibold text-slate-500">
-                      <Clock className="h-3 w-3" />
-                      Tiempo total
+                  <div className="rounded-2xl border border-border/60 bg-secondary/50 p-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                      Tiempo
                     </p>
-                    <p className="mt-0.5 text-lg font-extrabold text-slate-900">
+                    <p className="font-numeric mt-1 text-lg font-extrabold text-foreground">
                       {formatDuration(activeMonth.totalDurationSeconds)}
                     </p>
                   </div>
@@ -578,12 +705,11 @@ export function AnalyticsPage() {
             </Card>
           )}
 
-          {/* Gráfico comparativo mes a mes */}
           {monthlyChartData.length > 0 && (
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="flex items-center gap-2 text-sm">
-                  <BarChart3 className="h-4 w-4 text-primary" />
+                  <BarChart3 className="h-4 w-4 text-champagne" />
                   Volumen levantado mes a mes ({unitLabel})
                 </CardTitle>
                 <CardDescription className="text-xs">
@@ -593,14 +719,14 @@ export function AnalyticsPage() {
               <CardContent className="h-52">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={monthlyChartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis dataKey="mes" stroke="#64748b" fontSize={11} />
-                    <YAxis stroke="#64748b" fontSize={11} />
-                    <Tooltip contentStyle={LIGHT_TOOLTIP_STYLE} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                    <XAxis dataKey="mes" stroke={axisStroke} fontSize={11} />
+                    <YAxis stroke={axisStroke} fontSize={11} />
+                    <Tooltip contentStyle={tooltipStyle} />
                     <Bar
                       dataKey="volumen"
                       name={`Volumen (${unitLabel})`}
-                      fill="#f05a52"
+                      fill={champagneBar}
                       radius={[8, 8, 0, 0]}
                     />
                   </BarChart>
@@ -609,9 +735,8 @@ export function AnalyticsPage() {
             </Card>
           )}
 
-          {/* Entrenamientos del mes seleccionado */}
           <div className="space-y-2.5">
-            <h3 className="px-1 text-xs font-bold uppercase tracking-wider text-slate-400">
+            <h3 className="px-1 text-xs font-bold uppercase tracking-[0.09em] text-muted-foreground">
               Sesiones en {activeMonth?.fullLabelEs ?? 'este mes'} (
               {selectedMonthHistory.length})
             </h3>
@@ -635,7 +760,7 @@ export function AnalyticsPage() {
           </div>
         </TabsContent>
 
-        {/* TAB 2: GRÁFICOS DE EVOLUCIÓN POR EJERCICIO */}
+        {/* TAB 2: EVOLUCIÓN POR EJERCICIO */}
         <TabsContent value="evolucion" className="space-y-4">
           {(summary?.trainedExercises.length ?? 0) === 0 ? (
             <EmptyState
@@ -651,7 +776,7 @@ export function AnalyticsPage() {
                     aria-label="Seleccionar ejercicio"
                     value={selectedExerciseId}
                     onChange={(e) => setSelectedExerciseId(e.target.value)}
-                    className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm font-semibold text-foreground"
+                    className="h-11 w-full rounded-2xl border border-border bg-secondary/70 px-3.5 text-sm font-semibold text-foreground focus:border-champagne/60 focus:outline-none"
                   >
                     {summary?.trainedExercises.map((ex) => (
                       <option key={ex.exerciseId} value={ex.exerciseId}>
@@ -672,11 +797,12 @@ export function AnalyticsPage() {
                         key={opt.label}
                         type="button"
                         onClick={() => setRangeDays(opt.days)}
-                        className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition-colors ${
+                        className={cn(
+                          'flex-1 rounded-full py-1.5 text-xs font-bold transition-colors',
                           rangeDays === opt.days
                             ? 'bg-primary text-primary-foreground'
-                            : 'bg-secondary text-muted-foreground hover:text-foreground'
-                        }`}
+                            : 'border border-border/70 bg-secondary/70 text-muted-foreground hover:text-foreground',
+                        )}
                       >
                         {opt.label}
                       </button>
@@ -695,7 +821,7 @@ export function AnalyticsPage() {
                         </Badge>
                       )}
                       {progress.personalRecords.estimated1RmKg !== null && (
-                        <Badge tone="primary">
+                        <Badge tone="glacier">
                           PR 1RM:{' '}
                           {formatWeight(
                             progress.personalRecords.estimated1RmKg,
@@ -710,7 +836,7 @@ export function AnalyticsPage() {
 
               {loadingProgress ? (
                 <div className="flex justify-center py-8">
-                  <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                  <Loader2 className="h-6 w-6 animate-spin text-champagne" />
                 </div>
               ) : chartData.length === 0 ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">
@@ -730,17 +856,17 @@ export function AnalyticsPage() {
                     <CardContent className="h-52">
                       <ResponsiveContainer width="100%" height="100%">
                         <LineChart data={chartData}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                          <XAxis dataKey="fecha" stroke="#64748b" fontSize={11} />
-                          <YAxis stroke="#64748b" fontSize={11} />
-                          <Tooltip contentStyle={LIGHT_TOOLTIP_STYLE} />
+                          <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                          <XAxis dataKey="fecha" stroke={axisStroke} fontSize={11} />
+                          <YAxis stroke={axisStroke} fontSize={11} />
+                          <Tooltip contentStyle={tooltipStyle} />
                           <Line
                             type="monotone"
                             dataKey="pesoMax"
                             name={`Peso máx (${unitLabel})`}
-                            stroke="#f05a52"
+                            stroke={champagneBar}
                             strokeWidth={2.5}
-                            dot={{ r: 4, fill: '#f05a52' }}
+                            dot={{ r: 4, fill: champagneBar }}
                           />
                         </LineChart>
                       </ResponsiveContainer>
@@ -759,17 +885,17 @@ export function AnalyticsPage() {
                     <CardContent className="h-52">
                       <ResponsiveContainer width="100%" height="100%">
                         <AreaChart data={chartData}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                          <XAxis dataKey="fecha" stroke="#64748b" fontSize={11} />
-                          <YAxis stroke="#64748b" fontSize={11} />
-                          <Tooltip contentStyle={LIGHT_TOOLTIP_STYLE} />
+                          <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                          <XAxis dataKey="fecha" stroke={axisStroke} fontSize={11} />
+                          <YAxis stroke={axisStroke} fontSize={11} />
+                          <Tooltip contentStyle={tooltipStyle} />
                           <Area
                             type="monotone"
                             dataKey="epley1Rm"
                             name={`1RM Epley (${unitLabel})`}
-                            stroke="#0ea5e9"
-                            fill="#0ea5e9"
-                            fillOpacity={0.14}
+                            stroke={glacierStroke}
+                            fill={glacierStroke}
+                            fillOpacity={0.16}
                             strokeWidth={2.5}
                           />
                         </AreaChart>
@@ -789,14 +915,14 @@ export function AnalyticsPage() {
                     <CardContent className="h-52">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={chartData}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                          <XAxis dataKey="fecha" stroke="#64748b" fontSize={11} />
-                          <YAxis stroke="#64748b" fontSize={11} />
-                          <Tooltip contentStyle={LIGHT_TOOLTIP_STYLE} />
+                          <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                          <XAxis dataKey="fecha" stroke={axisStroke} fontSize={11} />
+                          <YAxis stroke={axisStroke} fontSize={11} />
+                          <Tooltip contentStyle={tooltipStyle} />
                           <Bar
                             dataKey="volumen"
                             name={`Volumen (${unitLabel})`}
-                            fill="#f59e0b"
+                            fill={champagneBar}
                             radius={[8, 8, 0, 0]}
                           />
                         </BarChart>
@@ -809,67 +935,101 @@ export function AnalyticsPage() {
           )}
         </TabsContent>
 
-        {/* TAB 3: RÉCORDS PERSONALES */}
-        <TabsContent value="prs" className="space-y-2.5">
+        {/* TAB 3: MARCAS PERSONALES (PRs) */}
+        <TabsContent value="prs" className="space-y-3">
           {prs.length === 0 ? (
             <EmptyState
-              icon={<Award className="h-6 w-6" />}
-              title="Sin récords personales aún"
-              description="Al registrar series efectivas detectaremos automáticamente tus mejores marcas de peso, 1RM y volumen."
+              icon={<Trophy className="h-6 w-6" />}
+              title="Tus récords aparecerán aquí"
+              description="Cada vez que superes tu peso máximo o tu 1RM estimado, lo guardaremos automáticamente."
             />
           ) : (
-            prs.map((pr) => (
-              <Card key={pr.id}>
-                <CardContent className="flex items-center justify-between gap-3 pt-4">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-foreground">
-                      {pr.exerciseNameEs}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {pr.recordLabelEs} · {formatFullDate(pr.achievedAt)}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <Badge tone="gold">
-                      <Trophy className="h-3 w-3" />
-                      {formatWeight(pr.valueKg, unit)}
-                    </Badge>
-                    {pr.reps && (
-                      <p className="mt-1 text-[11px] text-muted-foreground">
-                        {pr.reps} reps
+            prs.map((pr, index) => (
+              <Card
+                key={pr.id}
+                className={cn(
+                  'overflow-hidden p-4',
+                  index === 0 &&
+                    'border-champagne/50 border-l-4 border-l-champagne',
+                )}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="font-display flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-champagne/30 bg-champagne-soft text-xs font-extrabold text-champagne dark:bg-champagne/15">
+                      {getInitialsCode(pr.exerciseNameEs)}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="font-display truncate text-sm font-bold text-foreground">
+                          {pr.exerciseNameEs}
+                        </p>
+                        {index === 0 && (
+                          <Badge tone="gold" className="text-[9px] uppercase">
+                            Nuevo Récord
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {pr.recordLabelEs}
+                        {pr.reps ? ` · ${pr.reps} reps` : ''} ·{' '}
+                        {formatShortDate(pr.achievedAt)}
                       </p>
-                    )}
+                    </div>
                   </div>
-                </CardContent>
+
+                  <div className="shrink-0 text-right">
+                    <p className="font-numeric text-base font-extrabold text-foreground">
+                      {formatWeight(pr.valueKg, unit)}
+                    </p>
+                    <p className="text-[10px] font-semibold text-champagne">
+                      {pr.targetMuscleEs}
+                    </p>
+                  </div>
+                </div>
               </Card>
             ))
           )}
         </TabsContent>
 
-        {/* TAB 4: HISTORIAL COMPLETO CON ELIMINACIÓN Y FILTRO POR MES */}
+        {/* TAB 4: HISTORIAL COMPLETO */}
         <TabsContent value="historial" className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <select
-              aria-label="Filtrar historial por mes"
-              value={historyMonthFilter}
-              onChange={(e) => setHistoryMonthFilter(e.target.value)}
-              className="h-10 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700"
-            >
-              <option value="">Todos los meses</option>
-              {[...monthsList].reverse().map((m) => (
-                <option key={m.monthKey} value={m.monthKey}>
-                  {m.fullLabelEs} ({m.sessionsCount}{' '}
-                  {m.sessionsCount === 1 ? 'sesión' : 'sesiones'})
-                </option>
+          {monthsList.length > 0 && (
+            <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+              <button
+                type="button"
+                onClick={() => setHistoryMonthFilter('')}
+                className={cn(
+                  'shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all',
+                  historyMonthFilter === ''
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'border border-border/70 bg-secondary/70 text-muted-foreground hover:text-foreground',
+                )}
+              >
+                Todos los meses
+              </button>
+              {monthsList.map((m) => (
+                <button
+                  key={m.monthKey}
+                  type="button"
+                  onClick={() => setHistoryMonthFilter(m.monthKey)}
+                  className={cn(
+                    'shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all',
+                    historyMonthFilter === m.monthKey
+                      ? 'bg-primary text-primary-foreground shadow-sm'
+                      : 'border border-border/70 bg-secondary/70 text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {m.shortLabelEs} ({m.sessionsCount})
+                </button>
               ))}
-            </select>
-          </div>
+            </div>
+          )}
 
           {history.length === 0 ? (
             <EmptyState
               icon={<Calendar className="h-6 w-6" />}
-              title="Tu historial está vacío"
-              description="Cuando finalices un entrenamiento aparecerá aquí con opción de ver el detalle y eliminar registros."
+              title="Sin entrenamientos registrados"
+              description="Cuando finalices tu primera sesión en vivo la verás aquí."
             />
           ) : (
             history.map((session) => (

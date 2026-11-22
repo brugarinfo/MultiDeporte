@@ -3,12 +3,12 @@
   "short_name": "Multideporte",
   "description": "Entrenamiento de fuerza en gimnasio adaptado a tu deporte, seguimiento de cargas, 1RM y catálogo visual.",
   "lang": "es",
-  "start_url": "/rutinas",
+  "start_url": "/inicio",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f8f9fb",
-  "theme_color": "#f05a52",
+  "background_color": "#101319",
+  "theme_color": "#101319",
   "categories": ["fitness", "health", "sports"],
   "icons": [
     {

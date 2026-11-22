@@ -136,6 +136,9 @@ export function RoutineGeneratorDialog({
     },
   });
 
+  const selectClass =
+    'h-11 w-full rounded-2xl border border-border bg-secondary/70 px-3.5 text-sm font-medium text-foreground focus:border-champagne/60 focus:outline-none';
+
   return (
     <ModalDialog
       open={open}
@@ -146,18 +149,18 @@ export function RoutineGeneratorDialog({
     >
       <div className="space-y-4">
         {error && (
-          <div className="rounded-xl border border-destructive/40 bg-destructive/15 p-3 text-sm text-red-200">
+          <div className="rounded-2xl border border-destructive/40 bg-destructive/15 p-3 text-sm font-medium text-destructive">
             {error}
           </div>
         )}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <Label>Deporte</Label>
             <select
               value={sport}
               onChange={(e) => setSport(e.target.value as SportType)}
-              className="h-10 w-full rounded-xl border border-input bg-background/80 px-3 text-sm text-foreground"
+              className={selectClass}
             >
               {(catalog?.sports ?? []).map((item) => (
                 <option key={item.code} value={item.code}>
@@ -167,12 +170,12 @@ export function RoutineGeneratorDialog({
             </select>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <Label>Objetivo</Label>
             <select
               value={goal}
               onChange={(e) => setGoal(e.target.value as TrainingGoal)}
-              className="h-10 w-full rounded-xl border border-input bg-background/80 px-3 text-sm text-foreground"
+              className={selectClass}
             >
               {(catalog?.goals ?? []).map((item) => (
                 <option key={item.code} value={item.code}>
@@ -182,12 +185,12 @@ export function RoutineGeneratorDialog({
             </select>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <Label>Días por semana</Label>
             <select
               value={daysPerWeek}
               onChange={(e) => setDaysPerWeek(Number(e.target.value))}
-              className="h-10 w-full rounded-xl border border-input bg-background/80 px-3 text-sm text-foreground"
+              className={selectClass}
             >
               {[1, 2, 3, 4, 5, 6, 7].map((d) => (
                 <option key={d} value={d}>
@@ -197,12 +200,12 @@ export function RoutineGeneratorDialog({
             </select>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <Label>Duración por sesión</Label>
             <select
               value={sessionDurationMin}
               onChange={(e) => setSessionDurationMin(Number(e.target.value))}
-              className="h-10 w-full rounded-xl border border-input bg-background/80 px-3 text-sm text-foreground"
+              className={selectClass}
             >
               {[30, 45, 60, 75, 90].map((m) => (
                 <option key={m} value={m}>
@@ -234,7 +237,7 @@ export function RoutineGeneratorDialog({
         {suggestion && (
           <div className="space-y-3 border-t border-border pt-4">
             <div>
-              <h4 className="text-base font-bold text-primary">
+              <h4 className="font-display text-base font-bold text-champagne">
                 {suggestion.splitName}
               </h4>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -246,13 +249,13 @@ export function RoutineGeneratorDialog({
               {suggestion.routines.map((day) => (
                 <div
                   key={day.dayNumber}
-                  className="rounded-xl border border-border bg-background/60 p-3"
+                  className="rounded-2xl border border-border bg-secondary/50 p-3"
                 >
                   <div className="mb-2 flex items-center justify-between gap-2">
-                    <span className="text-sm font-bold text-foreground">
+                    <span className="font-display text-sm font-bold text-foreground">
                       {day.name}
                     </span>
-                    <Badge tone="secondary" className="text-[10px]">
+                    <Badge tone="gold" className="text-[10px]">
                       {day.focusTag}
                     </Badge>
                   </div>
@@ -265,7 +268,7 @@ export function RoutineGeneratorDialog({
                         <span className="truncate text-foreground/90">
                           {idx + 1}. {ex.exercise.nameEs}
                         </span>
-                        <span className="shrink-0 font-semibold text-primary">
+                        <span className="font-numeric shrink-0 font-semibold text-champagne">
                           {ex.targetSets}×{ex.minReps}-{ex.maxReps} · {ex.restSeconds}s
                         </span>
                       </li>

@@ -188,7 +188,7 @@ export function RoutineEditorPage() {
   if (isEditing && isLoading) {
     return (
       <div className="flex justify-center py-12">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        <Loader2 className="h-6 w-6 animate-spin text-champagne" />
       </div>
     );
   }
@@ -205,7 +205,7 @@ export function RoutineEditorPage() {
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div>
-          <h1 className="text-xl font-extrabold tracking-tight">
+          <h1 className="font-display text-xl font-extrabold tracking-tight text-foreground">
             {isEditing ? 'Editar Rutina' : 'Nueva Rutina'}
           </h1>
           <p className="text-xs text-muted-foreground">
@@ -215,7 +215,7 @@ export function RoutineEditorPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-destructive/40 bg-destructive/15 p-3 text-sm text-red-200">
+        <div className="rounded-2xl border border-destructive/40 bg-destructive/15 p-3 text-sm font-medium text-destructive">
           {error}
         </div>
       )}
@@ -260,7 +260,7 @@ export function RoutineEditorPage() {
       </Card>
 
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
+        <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">
           Ejercicios ({items.length})
         </h2>
         <Button
@@ -283,7 +283,7 @@ export function RoutineEditorPage() {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <Badge tone="primary" className="text-[10px]">
+                    <Badge tone="gold" className="text-[10px]">
                       #{idx + 1}
                     </Badge>
                     <CardTitle className="truncate text-sm">
@@ -295,7 +295,7 @@ export function RoutineEditorPage() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-0.5">
                   <Button
                     type="button"
                     size="icon"
@@ -359,7 +359,7 @@ export function RoutineEditorPage() {
                     onChange={(e) =>
                       updateItem(idx, { targetSets: Number(e.target.value) })
                     }
-                    className="h-9 px-2 text-center"
+                    className="font-numeric h-9 px-2 text-center"
                   />
                 </div>
                 <div className="space-y-1">
@@ -372,7 +372,7 @@ export function RoutineEditorPage() {
                     onChange={(e) =>
                       updateItem(idx, { minReps: Number(e.target.value) })
                     }
-                    className="h-9 px-2 text-center"
+                    className="font-numeric h-9 px-2 text-center"
                   />
                 </div>
                 <div className="space-y-1">
@@ -385,7 +385,7 @@ export function RoutineEditorPage() {
                     onChange={(e) =>
                       updateItem(idx, { maxReps: Number(e.target.value) })
                     }
-                    className="h-9 px-2 text-center"
+                    className="font-numeric h-9 px-2 text-center"
                   />
                 </div>
                 <div className="space-y-1">
@@ -399,7 +399,7 @@ export function RoutineEditorPage() {
                     onChange={(e) =>
                       updateItem(idx, { restSeconds: Number(e.target.value) })
                     }
-                    className="h-9 px-2 text-center"
+                    className="font-numeric h-9 px-2 text-center"
                   />
                 </div>
               </div>

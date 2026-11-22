@@ -3,24 +3,61 @@
 @tailwind utilities;
 
 @layer base {
+  /* Aura Fit Pro — Modo Claro (Luminous Minimalism) */
   :root {
-    --background: 220 20% 97%;
-    --foreground: 222 47% 11%;
+    --background: 210 17% 98%;
+    --foreground: 221 39% 11%;
+    --surface: 210 14% 96%;
+    --surface-elevated: 220 14% 93%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-    --primary: 3 84% 62%;
+    --card-foreground: 221 39% 11%;
+    --primary: 222 47% 9%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 220 16% 94%;
-    --secondary-foreground: 222 30% 24%;
+    --champagne: 38 71% 31%;
+    --champagne-foreground: 0 0% 100%;
+    --champagne-soft: 38 92% 93%;
+    --glacier: 199 89% 48%;
+    --glacier-foreground: 0 0% 100%;
+    --secondary: 220 14% 95%;
+    --secondary-foreground: 221 30% 22%;
     --muted: 220 14% 95%;
-    --muted-foreground: 215 16% 47%;
-    --accent: 3 100% 96%;
-    --accent-foreground: 3 84% 55%;
-    --destructive: 0 78% 55%;
+    --muted-foreground: 218 11% 46%;
+    --accent: 38 92% 94%;
+    --accent-foreground: 38 71% 28%;
+    --destructive: 0 74% 50%;
     --destructive-foreground: 0 0% 100%;
-    --border: 220 15% 91%;
-    --input: 220 16% 90%;
-    --ring: 3 84% 62%;
+    --border: 220 13% 90%;
+    --input: 220 13% 88%;
+    --ring: 38 56% 52%;
+    --radius: 1rem;
+  }
+
+  /* Aura Fit Pro — Modo Oscuro (Precision Dark Minimalism) */
+  .dark {
+    --background: 220 22% 8%;
+    --foreground: 228 24% 92%;
+    --surface: 220 16% 11%;
+    --surface-elevated: 220 14% 15%;
+    --card: 220 15% 12%;
+    --card-foreground: 228 24% 92%;
+    --primary: 37 66% 67%;
+    --primary-foreground: 38 82% 10%;
+    --champagne: 37 66% 67%;
+    --champagne-foreground: 38 82% 10%;
+    --champagne-soft: 37 45% 18%;
+    --glacier: 199 93% 65%;
+    --glacier-foreground: 201 100% 10%;
+    --secondary: 220 13% 16%;
+    --secondary-foreground: 225 20% 88%;
+    --muted: 220 13% 15%;
+    --muted-foreground: 218 12% 60%;
+    --accent: 37 40% 17%;
+    --accent-foreground: 37 78% 74%;
+    --destructive: 0 76% 62%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 16% 19%;
+    --input: 220 15% 21%;
+    --ring: 37 66% 67%;
     --radius: 1rem;
   }
 
@@ -28,19 +65,43 @@
     @apply border-border;
   }
 
+  html,
   body {
-    @apply bg-background text-foreground;
-    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter',
-      'Segoe UI', Roboto, sans-serif;
+    overscroll-behavior-y: none;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
     -webkit-tap-highlight-color: transparent;
   }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif;
+  }
+}
+
+.font-numeric {
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 
 .bg-ambient-glow {
   background: radial-gradient(
-      90% 280px at 50% -40px,
-      rgba(240, 90, 82, 0.14),
-      rgba(255, 255, 255, 0) 75%
+      85% 260px at 50% -30px,
+      rgba(200, 155, 83, 0.12),
+      rgba(248, 249, 250, 0) 72%
+    ),
+    hsl(var(--background));
+}
+
+.dark .bg-ambient-glow {
+  background: radial-gradient(
+      85% 280px at 50% -40px,
+      rgba(226, 183, 116, 0.11),
+      rgba(16, 19, 25, 0) 72%
     ),
     hsl(var(--background));
 }
@@ -55,4 +116,8 @@
 
 .pb-safe {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
 }

@@ -5,7 +5,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        'rounded-3xl border border-slate-200/80 bg-card text-card-foreground shadow-[0_2px_14px_rgba(15,23,42,0.04)]',
+        'rounded-3xl border border-border/80 bg-card text-card-foreground shadow-[0_8px_28px_-6px_rgba(17,24,39,0.06)] dark:shadow-[0_10px_28px_-10px_rgba(0,0,0,0.45)]',
         className,
       )}
       {...props}
@@ -26,7 +26,10 @@ export function CardTitle({
 }: HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={cn('text-base font-bold tracking-tight text-foreground', className)}
+      className={cn(
+        'font-display text-base font-bold tracking-tight text-foreground',
+        className,
+      )}
       {...props}
     />
   );

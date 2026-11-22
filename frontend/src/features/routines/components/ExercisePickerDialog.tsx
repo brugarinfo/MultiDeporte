@@ -63,7 +63,7 @@ export function ExercisePickerDialog({
           aria-label="Grupo muscular"
           value={bodyPart}
           onChange={(e) => setBodyPart(e.target.value)}
-          className="h-10 w-full rounded-xl border border-input bg-background/80 px-3 text-xs font-medium text-foreground"
+          className="h-10 w-full rounded-2xl border border-border bg-secondary/70 px-3 text-xs font-medium text-foreground focus:border-champagne/60 focus:outline-none"
         >
           <option value="">Todos los grupos musculares</option>
           {(filters?.bodyParts ?? []).map((bp) => (
@@ -76,7 +76,7 @@ export function ExercisePickerDialog({
         <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
           {isLoading ? (
             <div className="flex justify-center py-8">
-              <Loader2 className="h-5 w-5 animate-spin text-primary" />
+              <Loader2 className="h-5 w-5 animate-spin text-champagne" />
             </div>
           ) : (data ?? []).length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
@@ -91,7 +91,7 @@ export function ExercisePickerDialog({
                   onSelect(exercise);
                   onOpenChange(false);
                 }}
-                className="flex w-full items-center justify-between gap-2 rounded-xl border border-border bg-background/60 p-3 text-left transition-colors hover:border-primary/50 hover:bg-secondary/60"
+                className="flex w-full items-center justify-between gap-2 rounded-2xl border border-border bg-secondary/50 p-3 text-left transition-colors hover:border-champagne/50 hover:bg-secondary"
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-foreground">
@@ -101,7 +101,7 @@ export function ExercisePickerDialog({
                     {exercise.targetMuscleEs} · {exercise.equipmentEs}
                   </p>
                 </div>
-                <Badge tone="primary" className="shrink-0 text-[10px]">
+                <Badge tone="gold" className="shrink-0 text-[10px]">
                   Elegir
                 </Badge>
               </button>

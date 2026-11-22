@@ -1,11 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
+  Clock,
   Dumbbell,
   History,
   Loader2,
   Play,
+  PlayCircle,
   Plus,
+  Square,
   Trash2,
   Trophy,
 } from 'lucide-react';
@@ -16,6 +19,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useAuth } from '@/features/auth/context/AuthContext';
+import { ExerciseDetailDialog } from '@/features/exercises/components/ExerciseDetailDialog';
 import { ExercisePickerDialog } from '@/features/routines/components/ExercisePickerDialog';
 import { ApiClientError, apiRequest } from '@/lib/api-client';
 import type {
@@ -26,6 +30,7 @@ import type {
   WorkoutSession,
 } from '@/lib/types';
 import {
+  cn,
   estimateEpley1Rm,
   formatWeight,
   fromKgToUnit,
@@ -79,6 +84,8 @@ export function ActiveWorkoutPage() {
     null,
   );
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [techniqueExercise, setTechniqueExercise] =
+    useState<ExerciseItem | null>(null);
   const [banner, setBanner] = useState<{
     type: 'pr' | 'error';
     text: string;
@@ -350,10 +357,33 @@ export function ActiveWorkoutPage() {
     }));
   };
 
+  const openTechniqueModal = (block: ActiveExerciseBlock) => {
+    setTechniqueExercise({
+      id: block.exerciseId,
+      externalId: block.exerciseId,
+      source: 'local',
+      name: block.nameEs,
+      nameEs: block.nameEs,
+      bodyPart: block.targetMuscleEs,
+      bodyPartEs: block.targetMuscleEs,
+      targetMuscle: block.targetMuscleEs,
+      targetMuscleEs: block.targetMuscleEs,
+      secondaryMuscles: [],
+      secondaryMusclesEs: [],
+      equipment: block.equipmentEs,
+      equipmentEs: block.equipmentEs,
+      hasMedia: true,
+      mediaUrl: block.mediaUrl,
+      instructions: [],
+      instructionsEs: [],
+      isCompound: false,
+    });
+  };
+
   if (loadingActive) {
     return (
       <div className="flex justify-center py-12">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        <Loader2 className="h-6 w-6 animate-spin text-champagne" />
       </div>
     );
   }
@@ -361,24 +391,27 @@ export function ActiveWorkoutPage() {
   // Pantalla de inicio de sesión cuando no hay entrenamiento activo
   if (!activeSession) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-5">
         <div>
-          <h1 className="text-xl font-extrabold tracking-tight text-slate-900">
-            Entrenar en Vivo
+          <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-champagne">
+            Modo Entreno en Vivo
+          </span>
+          <h1 className="font-display mt-0.5 text-2xl font-extrabold tracking-tight text-foreground">
+            Comenzar Sesión
           </h1>
-          <p className="text-sm text-slate-500">
-            Inicia una rutina del día o comienza una sesión libre.
+          <p className="text-sm text-muted-foreground">
+            Elige una de tus rutinas o inicia un entrenamiento libre con registro de cargas y descanso.
           </p>
         </div>
 
-        <Card className="border-rose-200/80 bg-gradient-to-r from-rose-50/80 to-white">
-          <CardContent className="flex items-center justify-between gap-3 pt-4">
+        <Card className="border-champagne/35 bg-gradient-to-r from-champagne-soft/70 via-card to-card p-4 dark:from-champagne/15">
+          <div className="flex items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="font-display text-base font-bold text-foreground">
                 Entrenamiento libre
               </h3>
-              <p className="text-xs text-slate-500">
-                Elige ejercicios sobre la marcha y registra cargas y descansos.
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Agrega ejercicios sobre la marcha y controla series, descansos y PRs.
               </p>
             </div>
             <Button
@@ -388,43 +421,46 @@ export function ActiveWorkoutPage() {
                 startSessionMutation.mutate({ title: 'Entrenamiento libre' })
               }
             >
-              <Play className="h-4 w-4 fill-current" />
+              <Play className="h-3.5 w-3.5 fill-current" />
               Iniciar
             </Button>
-          </CardContent>
+          </div>
         </Card>
 
-        <div className="space-y-2.5">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+        <div className="space-y-3">
+          <h2 className="text-xs font-bold uppercase tracking-[0.09em] text-muted-foreground">
             Tus rutinas listas para hoy
           </h2>
           {routines.length === 0 ? (
-            <Card>
-              <CardContent className="py-6 text-center text-sm text-slate-500">
-                Aún no tienes rutinas guardadas.{' '}
-                <button
-                  type="button"
-                  onClick={() => navigate('/rutinas?generar=1')}
-                  className="font-bold text-primary underline"
-                >
-                  Generar plan sugerido
-                </button>
-              </CardContent>
+            <Card className="p-6 text-center text-sm text-muted-foreground">
+              Aún no tienes rutinas guardadas.{' '}
+              <button
+                type="button"
+                onClick={() => navigate('/rutinas?generar=1')}
+                className="font-bold text-champagne underline"
+              >
+                Generar plan sugerido
+              </button>
             </Card>
           ) : (
-            routines.map((routine) => (
-              <Card key={routine.id}>
-                <CardContent className="flex items-center justify-between gap-3 pt-4">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-slate-900">
-                      {routine.name}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {routine.exercises.length} ejercicios
-                      {routine.estimatedMinutes
-                        ? ` · ~${routine.estimatedMinutes} min`
-                        : ''}
-                    </p>
+            routines.map((routine, idx) => (
+              <Card key={routine.id} className="p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="font-display flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-champagne-soft text-sm font-extrabold text-champagne dark:bg-champagne/15">
+                      {String.fromCharCode(65 + (idx % 26))}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-display truncate text-sm font-bold text-foreground">
+                        {routine.name}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {routine.exercises.length} ejercicios
+                        {routine.estimatedMinutes
+                          ? ` · ~${routine.estimatedMinutes} min`
+                          : ''}
+                      </p>
+                    </div>
                   </div>
                   <Button
                     size="sm"
@@ -433,10 +469,10 @@ export function ActiveWorkoutPage() {
                       startSessionMutation.mutate({ routineId: routine.id })
                     }
                   >
-                    <Play className="h-4 w-4 fill-current" />
+                    <Play className="h-3.5 w-3.5 fill-current" />
                     Iniciar
                   </Button>
-                </CardContent>
+                </div>
               </Card>
             ))
           )}
@@ -451,65 +487,81 @@ export function ActiveWorkoutPage() {
   };
 
   return (
-    <div className="space-y-4 pb-16">
-      {/* Cabecera en vivo fiel al diseño moderno: reloj grande + botón coral Finalizar */}
-      <div className="flex items-center justify-between gap-3 px-1">
-        <div>
-          <p className="font-mono text-2xl font-extrabold tracking-tight text-slate-900">
-            {formatSessionClock(elapsedSeconds)}
-          </p>
-          <p className="text-xs font-medium text-slate-500">
-            {activeSession.title} · Vol:{' '}
-            <strong className="text-slate-700">
-              {formatWeight(activeSession.totalVolumeKg, preferredUnit)}
-            </strong>
-          </p>
-        </div>
+    <div className="space-y-4">
+      {/* Cabecera de sesión en vivo estilo Aura Fit Pro */}
+      <Card className="p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                En vivo
+              </span>
+              <span className="font-numeric inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground">
+                <Clock className="h-3 w-3 text-champagne" />
+                {formatSessionClock(elapsedSeconds)}
+              </span>
+            </div>
 
-        <Button
-          size="sm"
-          className="h-10 rounded-full px-5 font-bold"
-          disabled={finishMutation.isPending}
-          onClick={() => {
-            if (
-              activeSession.sets.length === 0 &&
-              !window.confirm(
-                'Aún no registraste ninguna serie. ¿Finalizar de todos modos?',
-              )
-            ) {
-              return;
-            }
-            finishMutation.mutate({
-              sessionId: activeSession.id,
-              status: 'COMPLETED',
-            });
-          }}
-        >
-          Finalizar
-        </Button>
-      </div>
+            <h1 className="font-display mt-1.5 truncate text-lg font-extrabold text-foreground">
+              {activeSession.title}
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              Volumen total:{' '}
+              <strong className="font-numeric text-foreground">
+                {formatWeight(activeSession.totalVolumeKg, preferredUnit)}
+              </strong>{' '}
+              · {activeSession.sets.length}{' '}
+              {activeSession.sets.length === 1 ? 'serie' : 'series'}
+            </p>
+          </div>
+
+          <Button
+            size="sm"
+            disabled={finishMutation.isPending}
+            onClick={() => {
+              if (
+                activeSession.sets.length === 0 &&
+                !window.confirm(
+                  'Aún no registraste ninguna serie. ¿Finalizar de todos modos?',
+                )
+              ) {
+                return;
+              }
+              finishMutation.mutate({
+                sessionId: activeSession.id,
+                status: 'COMPLETED',
+              });
+            }}
+          >
+            <Square className="h-3 w-3 fill-current" />
+            Terminar
+          </Button>
+        </div>
+      </Card>
 
       {banner && (
         <div
-          className={`flex items-center gap-2 rounded-2xl border px-3.5 py-2.5 text-sm font-semibold ${
+          className={cn(
+            'flex items-center gap-2.5 rounded-2xl border px-4 py-3 text-sm font-semibold',
             banner.type === 'pr'
-              ? 'border-amber-200 bg-amber-50 text-amber-800'
-              : 'border-red-200 bg-red-50 text-red-700'
-          }`}
+              ? 'border-champagne/40 bg-champagne-soft text-champagne dark:bg-champagne/15'
+              : 'border-destructive/40 bg-destructive/15 text-destructive',
+          )}
         >
           {banner.type === 'pr' && (
-            <Trophy className="h-4 w-4 shrink-0 text-amber-500" />
+            <Trophy className="h-4 w-4 shrink-0 text-champagne" />
           )}
           <span>{banner.text}</span>
         </div>
       )}
 
-      {/* Tarjetas blancas por ejercicio fieles al panel central de la referencia */}
+      {/* Bloques por ejercicio con Registro de Series de precisión */}
       {exerciseBlocks.length === 0 ? (
         <Card>
-          <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
-            <Dumbbell className="h-8 w-8 text-primary/70" />
-            <p className="text-sm text-slate-500">
+          <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
+            <Dumbbell className="h-8 w-8 text-champagne" />
+            <p className="text-sm text-muted-foreground">
               Agrega tu primer ejercicio para empezar a registrar series.
             </p>
             <Button onClick={() => setPickerOpen(true)}>
@@ -543,45 +595,71 @@ export function ActiveWorkoutPage() {
 
             return (
               <Card key={block.exerciseId} className="overflow-hidden">
-                <div className="p-4 pb-2">
+                <div className="space-y-3 p-4 pb-3">
+                  {/* Cabecera del ejercicio + botón Técnica */}
                   <div className="flex items-start gap-3">
-                    <ExerciseMedia
-                      mediaUrl={block.mediaUrl}
-                      hasMedia
-                      alt={block.nameEs}
-                      className="h-12 w-12 shrink-0"
-                    />
+                    <button
+                      type="button"
+                      onClick={() => openTechniqueModal(block)}
+                      className="relative shrink-0"
+                      title="Ver animación y técnica"
+                    >
+                      <ExerciseMedia
+                        mediaUrl={`${block.mediaUrl}?variant=thumb`}
+                        hasMedia
+                        alt={block.nameEs}
+                        className="h-14 w-14"
+                      />
+                    </button>
+
                     <div className="min-w-0 flex-1">
-                      <h3 className="truncate text-sm font-extrabold text-slate-900">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge tone="gold" className="text-[10px] uppercase">
+                          {block.targetMuscleEs}
+                        </Badge>
+                        {block.targetSets && (
+                          <Badge tone="secondary" className="font-numeric text-[10px]">
+                            {block.targetSets}×{block.minReps}-{block.maxReps}
+                          </Badge>
+                        )}
+                      </div>
+                      <h3 className="font-display mt-1 truncate text-base font-extrabold text-foreground">
                         {block.nameEs}
                       </h3>
-                      <input
-                        placeholder={
-                          block.planNotes || 'Agrega notas aquí...'
-                        }
-                        value={draft.notes}
-                        onChange={(e) =>
-                          updateDraft(block.exerciseId, {
-                            notes: e.target.value,
-                          })
-                        }
-                        className="mt-0.5 w-full bg-transparent text-xs text-slate-400 placeholder:text-slate-400 focus:text-slate-700 focus:outline-none"
-                      />
+                      <p className="text-xs text-muted-foreground">
+                        {block.equipmentEs} · Descanso {block.restSeconds}s
+                      </p>
                     </div>
-                    {block.targetSets && (
-                      <Badge tone="secondary" className="shrink-0 text-[10px]">
-                        {block.targetSets}×{block.minReps}-{block.maxReps}
-                      </Badge>
-                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => openTechniqueModal(block)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-secondary/80 px-2.5 py-1.5 text-[11px] font-bold text-foreground transition-colors hover:border-champagne/40 hover:text-champagne"
+                    >
+                      <PlayCircle className="h-3.5 w-3.5 text-champagne" />
+                      Técnica
+                    </button>
                   </div>
 
-                  {/* Referencia discreta de la última sesión */}
+                  {/* Nota rápida del ejercicio */}
+                  <input
+                    placeholder={
+                      block.planNotes || 'Agregar nota técnica o sensación (RPE)...'
+                    }
+                    value={draft.notes}
+                    onChange={(e) =>
+                      updateDraft(block.exerciseId, { notes: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-border/60 bg-secondary/40 px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground/70 focus:border-champagne/50 focus:outline-none"
+                  />
+
+                  {/* Referencia de última sesión */}
                   {lastPerf && (
-                    <div className="mt-2.5 flex items-center justify-between rounded-xl bg-slate-50 px-3 py-1.5 text-xs">
-                      <span className="flex items-center gap-1.5 text-slate-500">
-                        <History className="h-3.5 w-3.5 text-primary" />
-                        Última vez:{' '}
-                        <strong className="text-slate-800">
+                    <div className="flex items-center justify-between rounded-2xl border border-border/60 bg-secondary/50 px-3 py-2 text-xs">
+                      <span className="flex items-center gap-1.5 text-muted-foreground">
+                        <History className="h-3.5 w-3.5 text-champagne" />
+                        Anterior:{' '}
+                        <strong className="font-numeric text-foreground">
                           {formatWeight(lastPerf.bestWeightKg, preferredUnit)} ×{' '}
                           {lastPerf.bestRepsAtMaxWeight}
                         </strong>
@@ -596,62 +674,65 @@ export function ActiveWorkoutPage() {
                             reps: String(lastPerf.bestRepsAtMaxWeight),
                           })
                         }
-                        className="font-bold text-primary hover:underline"
+                        className="font-bold text-champagne hover:underline"
                       >
-                        Usar
+                        Usar carga
                       </button>
                     </div>
                   )}
                 </div>
 
-                {/* Grilla de series estilo app moderna: Serie | +KG | Reps | Desc. | ✓ */}
+                {/* Tabla de Registro de Series */}
                 <div className="px-4 pb-4">
-                  <div className="mb-1.5 grid grid-cols-[40px_1fr_1fr_54px_38px] items-center gap-2 px-1 text-center text-[11px] font-semibold text-slate-400">
+                  <div className="mb-2 grid grid-cols-[44px_1fr_72px_62px_40px] items-center gap-2 px-1.5 text-center text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
                     <span>Serie</span>
-                    <span>+{preferredUnit}</span>
+                    <span className="text-left">Anterior</span>
+                    <span>{preferredUnit}</span>
                     <span>Reps</span>
-                    <span>Desc.</span>
-                    <span />
+                    <span>Listo</span>
                   </div>
 
                   <div className="space-y-1.5">
                     {loggedSets.map((set, idx) => {
+                      const prevSet = lastPerf?.sets[idx];
                       const isLatestSet = idx === loggedSets.length - 1;
                       return (
                         <div
                           key={set.id}
-                          className={`grid grid-cols-[40px_1fr_1fr_54px_38px] items-center gap-2 rounded-2xl px-1 py-1.5 transition-colors ${
+                          className={cn(
+                            'grid grid-cols-[44px_1fr_72px_62px_40px] items-center gap-2 rounded-2xl px-1.5 py-2 transition-colors',
                             isLatestSet && isRestingHere
-                              ? 'bg-rose-50/90'
-                              : 'bg-white'
-                          }`}
+                              ? 'border border-champagne/30 bg-champagne-soft/50 dark:bg-champagne/10'
+                              : 'bg-secondary/40',
+                          )}
                         >
-                          <div className="flex h-9 items-center justify-center rounded-xl bg-slate-100 text-xs font-extrabold text-slate-700">
+                          <div className="font-numeric flex h-8 w-8 mx-auto items-center justify-center rounded-full bg-secondary text-xs font-extrabold text-foreground">
                             {set.setNumber}
                           </div>
-                          <div className="flex h-9 items-center justify-center rounded-xl bg-slate-100 text-sm font-bold text-slate-900">
-                            {set.inputWeight}
-                          </div>
-                          <div className="flex h-9 items-center justify-center rounded-xl bg-slate-100 text-sm font-bold text-slate-900">
-                            {set.reps}
-                          </div>
-                          <div className="flex items-center justify-center">
-                            {isLatestSet && isRestingHere ? (
-                              <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-primary text-xs font-extrabold text-primary">
-                                {restSecondsLeft}
-                              </span>
-                            ) : set.isPersonalRecord ? (
-                              <span
-                                title="Nuevo Récord Personal"
-                                className="flex h-7 items-center gap-0.5 rounded-full bg-amber-100 px-2 text-[10px] font-extrabold text-amber-700"
-                              >
+
+                          <div className="min-w-0 truncate text-xs text-muted-foreground">
+                            {set.isPersonalRecord ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-champagne-soft px-2 py-0.5 text-[10px] font-extrabold text-champagne dark:bg-champagne/20">
                                 <Trophy className="h-3 w-3" />
                                 PR
                               </span>
+                            ) : prevSet ? (
+                              <span className="font-numeric">
+                                {prevSet.inputWeight}{' '}
+                                {prevSet.inputUnit.toLowerCase()} × {prevSet.reps}
+                              </span>
                             ) : (
-                              <span className="text-xs text-slate-300">-</span>
+                              <span>—</span>
                             )}
                           </div>
+
+                          <div className="font-numeric flex h-9 items-center justify-center rounded-xl border border-border/60 bg-card text-sm font-bold text-foreground">
+                            {set.inputWeight}
+                          </div>
+                          <div className="font-numeric flex h-9 items-center justify-center rounded-xl border border-border/60 bg-card text-sm font-bold text-foreground">
+                            {set.reps}
+                          </div>
+
                           <button
                             type="button"
                             onClick={() =>
@@ -661,7 +742,7 @@ export function ActiveWorkoutPage() {
                               })
                             }
                             title="Eliminar serie"
-                            className="group flex h-8 w-8 items-center justify-center rounded-full bg-primary text-white shadow-sm transition-colors hover:bg-slate-800"
+                            className="group mx-auto flex h-8 w-8 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/15 text-emerald-600 transition-colors hover:border-destructive/40 hover:bg-destructive/15 hover:text-destructive dark:text-emerald-400"
                           >
                             <Check className="h-4 w-4 group-hover:hidden" />
                             <Trash2 className="hidden h-3.5 w-3.5 group-hover:block" />
@@ -670,11 +751,30 @@ export function ActiveWorkoutPage() {
                       );
                     })}
 
-                    {/* Fila editable para la siguiente serie */}
-                    <div className="grid grid-cols-[40px_1fr_1fr_54px_38px] items-center gap-2 rounded-2xl px-1 py-1.5">
-                      <div className="flex h-10 items-center justify-center rounded-xl bg-slate-100 text-xs font-extrabold text-slate-500">
-                        {loggedSets.length + 1}
+                    {/* Fila ACTIVA editable para la siguiente serie */}
+                    <div className="grid grid-cols-[44px_1fr_72px_62px_40px] items-center gap-2 rounded-2xl border border-champagne/40 border-l-4 border-l-champagne bg-champagne-soft/40 px-1.5 py-2.5 dark:bg-champagne/10">
+                      <div className="flex flex-col items-center">
+                        <span className="font-numeric flex h-7 w-7 items-center justify-center rounded-full bg-champagne text-xs font-extrabold text-champagne-foreground">
+                          {loggedSets.length + 1}
+                        </span>
+                        <span className="mt-0.5 text-[8px] font-extrabold uppercase tracking-wider text-champagne">
+                          ACTIVA
+                        </span>
                       </div>
+
+                      <div className="min-w-0 truncate text-xs text-muted-foreground">
+                        {lastPerf ? (
+                          <span className="font-numeric">
+                            {formatWeight(lastPerf.bestWeightKg, preferredUnit)} ×{' '}
+                            {lastPerf.bestRepsAtMaxWeight}
+                          </span>
+                        ) : (
+                          <span>
+                            {block.minReps ? `${block.minReps}-${block.maxReps} reps` : 'Libre'}
+                          </span>
+                        )}
+                      </div>
+
                       <input
                         type="number"
                         inputMode="decimal"
@@ -687,31 +787,23 @@ export function ActiveWorkoutPage() {
                             weight: e.target.value,
                           })
                         }
-                        className="h-10 w-full rounded-xl bg-slate-100 text-center text-sm font-extrabold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/30"
+                        className="font-numeric h-10 w-full rounded-xl border border-border bg-card text-center text-sm font-extrabold text-foreground placeholder:text-muted-foreground/60 focus:border-champagne focus:outline-none focus:ring-2 focus:ring-champagne/25"
                       />
+
                       <input
                         type="number"
                         inputMode="numeric"
                         min={1}
-                        placeholder="8"
+                        placeholder={String(block.minReps ?? 10)}
                         value={draft.reps}
                         onChange={(e) =>
                           updateDraft(block.exerciseId, {
                             reps: e.target.value,
                           })
                         }
-                        className="h-10 w-full rounded-xl bg-slate-100 text-center text-sm font-extrabold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/30"
+                        className="font-numeric h-10 w-full rounded-xl border border-border bg-card text-center text-sm font-extrabold text-foreground placeholder:text-muted-foreground/60 focus:border-champagne focus:outline-none focus:ring-2 focus:ring-champagne/25"
                       />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          startRestTimer(block.restSeconds, block.exerciseId)
-                        }
-                        className="text-center text-xs font-semibold text-slate-400 hover:text-primary"
-                        title="Iniciar descanso"
-                      >
-                        {block.restSeconds}s
-                      </button>
+
                       <button
                         type="button"
                         disabled={!canSubmitSet}
@@ -726,29 +818,32 @@ export function ActiveWorkoutPage() {
                           })
                         }
                         title="Completar serie"
-                        className={`flex h-8 w-8 items-center justify-center rounded-full transition-all ${
+                        className={cn(
+                          'mx-auto flex h-9 w-9 items-center justify-center rounded-xl transition-all',
                           canSubmitSet
-                            ? 'bg-slate-200 text-slate-700 hover:bg-primary hover:text-white active:scale-95'
-                            : 'bg-slate-100 text-slate-300'
-                        }`}
+                            ? 'bg-primary text-primary-foreground shadow-sm active:scale-95'
+                            : 'bg-secondary text-muted-foreground/40',
+                        )}
                       >
-                        <Check className="h-4 w-4" />
+                        <Check className="h-4 w-4 stroke-[2.5]" />
                       </button>
                     </div>
                   </div>
 
                   {preview1Rm > 0 && (
-                    <p className="mt-2 px-1 text-[11px] text-slate-400">
+                    <p className="mt-2 px-1 text-[11px] text-muted-foreground">
                       1RM estimado (Epley):{' '}
-                      <strong className="text-slate-700">
+                      <strong className="font-numeric text-champagne">
                         {preview1Rm} {preferredUnit.toLowerCase()}
                       </strong>
                     </p>
                   )}
 
-                  {/* Botón ancho gris suave "Agregar serie" (idéntico al mockup) */}
-                  <button
+                  {/* CTA de completar serie con descanso */}
+                  <Button
                     type="button"
+                    size="default"
+                    className="mt-3 w-full"
                     disabled={!canSubmitSet}
                     onClick={() =>
                       logSetMutation.mutate({
@@ -760,10 +855,11 @@ export function ActiveWorkoutPage() {
                         restSeconds: block.restSeconds,
                       })
                     }
-                    className="mt-3 flex h-10 w-full items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-200/80 disabled:opacity-50"
                   >
-                    Agregar serie
-                  </button>
+                    <Check className="h-4 w-4" />
+                    Completar Serie {loggedSets.length + 1} · Descansar{' '}
+                    {block.restSeconds}s
+                  </Button>
                 </div>
               </Card>
             );
@@ -771,20 +867,19 @@ export function ActiveWorkoutPage() {
         </div>
       )}
 
-      {/* Botón pill blanco "+ Agregar ejercicio" */}
-      <button
+      {/* Agregar ejercicio + Descartar sesión */}
+      <Button
         type="button"
+        variant="outline"
+        size="lg"
+        className="w-full"
         onClick={() => setPickerOpen(true)}
-        className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-slate-200/80 bg-white text-sm font-bold text-slate-800 shadow-sm transition-colors hover:bg-slate-50"
       >
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 text-white">
-          <Plus className="h-3.5 w-3.5" />
-        </span>
-        Agregar ejercicio
-      </button>
+        <Plus className="h-4 w-4 text-champagne" />
+        Agregar ejercicio a la sesión
+      </Button>
 
-      {/* Enlace coral "Descartar sesión" */}
-      <div className="pt-1 text-center">
+      <div className="pb-2 text-center">
         <button
           type="button"
           onClick={() => {
@@ -795,19 +890,13 @@ export function ActiveWorkoutPage() {
               });
             }
           }}
-          className="text-xs font-bold text-primary/80 hover:text-primary"
+          className="text-xs font-bold text-destructive/80 hover:text-destructive hover:underline"
         >
-          Descartar sesión
+          Descartar sesión en curso
         </button>
       </div>
 
-      <ExercisePickerDialog
-        open={pickerOpen}
-        onOpenChange={setPickerOpen}
-        onSelect={(ex) => void handleAddLiveExercise(ex)}
-        title="Agregar ejercicio a la sesión"
-      />
-
+      {/* Cronómetro flotante circular SVG */}
       <RestTimerBar
         secondsLeft={restSecondsLeft}
         totalSeconds={restTotalSeconds}
@@ -820,10 +909,22 @@ export function ActiveWorkoutPage() {
         onToggle={() => setRestRunning((r) => !r)}
         onClose={() => {
           setRestRunning(false);
-          setRestTotalSeconds(0);
           setRestSecondsLeft(0);
+          setRestTotalSeconds(0);
           setRestingExerciseId(null);
         }}
+      />
+
+      <ExercisePickerDialog
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        onSelect={(ex) => void handleAddLiveExercise(ex)}
+        title="Agregar ejercicio a la sesión"
+      />
+
+      <ExerciseDetailDialog
+        exercise={techniqueExercise}
+        onClose={() => setTechniqueExercise(null)}
       />
     </div>
   );

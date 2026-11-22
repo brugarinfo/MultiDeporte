@@ -1,20 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   Dumbbell,
+  Info,
   Loader2,
   Play,
   Plus,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ExerciseMedia } from '@/components/shared/ExerciseMedia';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { ApiClientError, apiRequest } from '@/lib/api-client';
 import type { ExerciseFilters, ExerciseItem } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -89,7 +94,7 @@ export function ExerciseCatalogPage() {
         text:
           err instanceof ApiClientError
             ? err.message
-            : 'Error al sincronizar con ExerciseDB.',
+            : 'Error al sincronizar el catálogo.',
       });
     },
   });
@@ -130,73 +135,31 @@ export function ExerciseCatalogPage() {
 
   return (
     <div className="space-y-4">
-      {/* Encabezado limpio estilo pestañas superiores */}
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-extrabold tracking-tight text-slate-900">
-            Ejercicios
-          </h1>
-          <p className="text-xs text-slate-500">
-            Toca para armar tu sesión o usa la lupa para ver la técnica
-          </p>
-        </div>
-        <button
-          type="button"
-          disabled={syncMutation.isPending}
-          onClick={() => {
-            setSyncMessage(null);
-            syncMutation.mutate();
-          }}
-          title="Actualizar catálogo desde ExerciseDB"
-          className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-sm hover:bg-slate-50 disabled:opacity-50"
-        >
-          {syncMutation.isPending ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-          ) : (
-            <RefreshCw className="h-3.5 w-3.5 text-primary" />
-          )}
-          Sincronizar
-        </button>
-      </div>
-
-      {syncMessage && (
-        <div
-          className={cn(
-            'rounded-2xl border px-3.5 py-2.5 text-xs font-semibold',
-            syncMessage.type === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-              : 'border-amber-200 bg-amber-50 text-amber-800',
-          )}
-        >
-          {syncMessage.text}
-        </div>
-      )}
-
-      {/* Barra de búsqueda + botón + oscuro circular (igual al diseño de referencia) */}
+      {/* Barra de búsqueda estilo Aura Fit Pro */}
       <div className="flex items-center gap-2.5">
         <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
-            placeholder="Buscar ejercicio o músculo..."
+            placeholder="Buscar por ejercicio, músculo o máquina..."
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
               setPage(1);
             }}
-            className="h-12 w-full rounded-2xl border border-slate-200/90 bg-white pl-4 pr-11 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"
+            className="h-12 w-full rounded-2xl border border-border bg-card pl-10 pr-10 text-sm text-foreground shadow-sm placeholder:text-muted-foreground/75 focus:border-champagne/60 focus:outline-none focus:ring-2 focus:ring-champagne/20"
           />
-          {search ? (
+          {search && (
             <button
               type="button"
               onClick={() => {
                 setSearch('');
                 setPage(1);
               }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              aria-label="Limpiar búsqueda"
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
             >
               <X className="h-4 w-4" />
             </button>
-          ) : (
-            <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           )}
         </div>
 
@@ -204,7 +167,8 @@ export function ExerciseCatalogPage() {
           type="button"
           onClick={() => navigate('/rutinas/nueva')}
           title="Crear rutina nueva"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white shadow-sm transition-transform hover:bg-slate-800 active:scale-95"
+          aria-label="Crear rutina nueva"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-border bg-card text-champagne shadow-sm transition-colors hover:border-champagne/50"
         >
           <Plus className="h-5 w-5" />
         </button>
@@ -219,10 +183,10 @@ export function ExerciseCatalogPage() {
             setPage(1);
           }}
           className={cn(
-            'shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all',
+            'shrink-0 rounded-full px-4 py-2 text-xs font-bold transition-all',
             bodyPart === ''
-              ? 'bg-slate-900 text-white shadow-sm'
-              : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70',
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'border border-border/80 bg-card text-muted-foreground hover:text-foreground',
           )}
         >
           Todos
@@ -236,10 +200,10 @@ export function ExerciseCatalogPage() {
               setPage(1);
             }}
             className={cn(
-              'shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all',
+              'shrink-0 rounded-full px-4 py-2 text-xs font-bold transition-all',
               bodyPart === item.value
-                ? 'bg-primary text-white shadow-sm shadow-primary/25'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70',
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'border border-border/80 bg-card text-muted-foreground hover:text-foreground',
             )}
           >
             {item.label}
@@ -247,8 +211,12 @@ export function ExerciseCatalogPage() {
         ))}
       </div>
 
-      {/* Fila 2: Chips horizontales de equipamiento */}
-      <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+      {/* Fila 2: Chips de equipo con prefijo EQUIPO: */}
+      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+        <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-bold uppercase tracking-[0.09em] text-muted-foreground">
+          <SlidersHorizontal className="h-3 w-3 text-champagne" />
+          Equipo:
+        </span>
         <button
           type="button"
           onClick={() => {
@@ -256,13 +224,13 @@ export function ExerciseCatalogPage() {
             setPage(1);
           }}
           className={cn(
-            'shrink-0 rounded-xl px-3 py-1.5 text-xs font-medium transition-all',
+            'shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition-all',
             equipment === ''
-              ? 'bg-rose-50 font-semibold text-primary ring-1 ring-rose-200'
-              : 'bg-slate-100/90 text-slate-500 hover:bg-slate-200/70',
+              ? 'border border-champagne/40 bg-champagne-soft text-champagne dark:bg-champagne/20'
+              : 'border border-border/70 bg-secondary/70 text-muted-foreground hover:text-foreground',
           )}
         >
-          Todo el equipo
+          Cualquiera
         </button>
         {(filters?.equipments ?? []).map((item) => (
           <button
@@ -273,10 +241,10 @@ export function ExerciseCatalogPage() {
               setPage(1);
             }}
             className={cn(
-              'shrink-0 rounded-xl px-3 py-1.5 text-xs font-medium transition-all',
+              'shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition-all',
               equipment === item.value
-                ? 'bg-rose-50 font-semibold text-primary ring-1 ring-rose-200'
-                : 'bg-slate-100/90 text-slate-500 hover:bg-slate-200/70',
+                ? 'border border-champagne/40 bg-champagne-soft text-champagne dark:bg-champagne/20'
+                : 'border border-border/70 bg-secondary/70 text-muted-foreground hover:text-foreground',
             )}
           >
             {item.label}
@@ -284,25 +252,54 @@ export function ExerciseCatalogPage() {
         ))}
       </div>
 
-      {/* Contador de resultados */}
-      <div className="flex items-center justify-between pt-1">
-        <span className="text-sm font-extrabold text-slate-900">
-          {bodyPart
-            ? (filters?.bodyParts.find((b) => b.value === bodyPart)?.label ??
-              'Resultados')
-            : 'Todos'}
-        </span>
-        {pagination && (
-          <span className="text-xs font-medium text-slate-400">
-            {pagination.total} ejercicios locales
-          </span>
-        )}
+      {syncMessage && (
+        <div
+          className={cn(
+            'rounded-2xl border px-3.5 py-2.5 text-xs font-semibold',
+            syncMessage.type === 'success'
+              ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+              : 'border-champagne/40 bg-champagne-soft text-champagne',
+          )}
+        >
+          {syncMessage.text}
+        </div>
+      )}
+
+      {/* Encabezado de resultados */}
+      <div className="flex items-center justify-between pt-0.5">
+        <div className="flex items-center gap-2">
+          <h2 className="font-display text-base font-bold text-foreground">
+            Ejercicios disponibles
+          </h2>
+          {pagination && (
+            <Badge tone="gold" className="font-numeric">
+              {pagination.total}
+            </Badge>
+          )}
+        </div>
+
+        <button
+          type="button"
+          disabled={syncMutation.isPending}
+          onClick={() => {
+            setSyncMessage(null);
+            syncMutation.mutate();
+          }}
+          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:border-champagne/40 hover:text-champagne disabled:opacity-50"
+        >
+          {syncMutation.isPending ? (
+            <Loader2 className="h-3 w-3 animate-spin text-champagne" />
+          ) : (
+            <RefreshCw className="h-3 w-3 text-champagne" />
+          )}
+          Sincronizar
+        </button>
       </div>
 
-      {/* Lista minimalista sobre tarjeta blanca limpia */}
+      {/* Tarjetas de ejercicios estilo Aura Fit Pro */}
       {isLoading ? (
         <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          <Loader2 className="h-6 w-6 animate-spin text-champagne" />
         </div>
       ) : exercises.length === 0 ? (
         <EmptyState
@@ -324,7 +321,7 @@ export function ExerciseCatalogPage() {
           }
         />
       ) : (
-        <div className="divide-y divide-slate-100 overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_2px_14px_rgba(15,23,42,0.03)]">
+        <div className="space-y-3">
           {exercises.map((exercise) => {
             const pickIndex = pickedExercises.findIndex(
               (e) => e.id === exercise.id,
@@ -332,49 +329,100 @@ export function ExerciseCatalogPage() {
             const isPicked = pickIndex !== -1;
 
             return (
-              <div
+              <Card
                 key={exercise.id}
-                onClick={() => togglePick(exercise)}
                 className={cn(
-                  'flex cursor-pointer items-center gap-3.5 px-3.5 py-3 transition-colors',
-                  isPicked ? 'bg-rose-50/60' : 'hover:bg-slate-50/70',
+                  'overflow-hidden p-3.5 transition-all',
+                  isPicked && 'border-champagne/60 ring-1 ring-champagne/30',
                 )}
               >
-                <div className="relative h-14 w-14 shrink-0">
-                  <ExerciseMedia
-                    mediaUrl={`${exercise.mediaUrl}?variant=thumb`}
-                    hasMedia={exercise.hasMedia}
-                    alt={exercise.nameEs}
-                    className="h-14 w-14"
-                  />
-                  {isPicked && (
-                    <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] font-extrabold text-white shadow-sm">
-                      {pickIndex + 1}
+                <div className="flex items-start gap-3.5">
+                  {/* Miniatura con botón de play para ver animación GIF */}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedExercise(exercise)}
+                    aria-label={`Ver animación de ${exercise.nameEs}`}
+                    className="group relative h-20 w-20 shrink-0"
+                  >
+                    <ExerciseMedia
+                      mediaUrl={`${exercise.mediaUrl}?variant=thumb`}
+                      hasMedia={exercise.hasMedia}
+                      alt={exercise.nameEs}
+                      className="h-20 w-20"
+                    />
+                    <span className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/20 transition-colors group-hover:bg-black/35">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white shadow-sm backdrop-blur-sm">
+                        <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
+                      </span>
                     </span>
-                  )}
+                    {isPicked && (
+                      <span className="font-numeric absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-champagne text-[11px] font-extrabold text-champagne-foreground shadow-sm">
+                        {pickIndex + 1}
+                      </span>
+                    )}
+                  </button>
+
+                  {/* Metadatos del ejercicio */}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[10px] font-bold uppercase tracking-[0.09em] text-champagne">
+                      {exercise.bodyPartEs} / {exercise.targetMuscleEs}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedExercise(exercise)}
+                      className="font-display mt-0.5 block w-full truncate text-left text-base font-bold text-foreground hover:text-champagne"
+                    >
+                      {exercise.nameEs}
+                    </button>
+
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      <span className="rounded-lg border border-border/70 bg-secondary/80 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                        {exercise.equipmentEs}
+                      </span>
+                      {exercise.isCompound && (
+                        <Badge tone="glacier" className="text-[10px]">
+                          Multiarticular
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
-                <div className="min-w-0 flex-1">
-                  <h3 className="truncate text-sm font-bold text-slate-900">
-                    {exercise.nameEs}
-                  </h3>
-                  <p className="mt-0.5 truncate text-xs text-slate-400">
-                    {exercise.targetMuscleEs} · {exercise.equipmentEs}
-                  </p>
-                </div>
+                {/* Pie de acciones */}
+                <div className="mt-3 flex items-center gap-2 border-t border-border/50 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => togglePick(exercise)}
+                    className={cn(
+                      'flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full text-xs font-bold transition-all active:scale-[0.98]',
+                      isPicked
+                        ? 'bg-champagne text-champagne-foreground shadow-sm'
+                        : 'border border-border bg-secondary/80 text-foreground hover:border-champagne/40',
+                    )}
+                  >
+                    {isPicked ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                        En sesión rápida (#{pickIndex + 1})
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="h-3.5 w-3.5 text-champagne" />
+                        Añadir a sesión
+                      </>
+                    )}
+                  </button>
 
-                <button
-                  type="button"
-                  aria-label={`Ver detalles de ${exercise.nameEs}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSelectedExercise(exercise);
-                  }}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-900"
-                >
-                  <Search className="h-4 w-4" />
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    aria-label={`Ver técnica de ${exercise.nameEs}`}
+                    onClick={() => setSelectedExercise(exercise)}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-secondary/80 text-muted-foreground transition-colors hover:border-champagne/40 hover:text-champagne"
+                  >
+                    <Info className="h-4 w-4" />
+                  </button>
+                </div>
+              </Card>
             );
           })}
         </div>
@@ -382,7 +430,7 @@ export function ExerciseCatalogPage() {
 
       {/* Paginación */}
       {pagination && pagination.totalPages > 1 && (
-        <div className="flex items-center justify-between pt-1">
+        <div className="flex items-center justify-between pt-2">
           <Button
             size="sm"
             variant="outline"
@@ -392,7 +440,7 @@ export function ExerciseCatalogPage() {
             <ChevronLeft className="h-4 w-4" />
             Anterior
           </Button>
-          <span className="text-xs font-medium text-slate-500">
+          <span className="font-numeric text-xs font-medium text-muted-foreground">
             Página {pagination.page} de {pagination.totalPages}
           </span>
           <Button
@@ -407,33 +455,33 @@ export function ExerciseCatalogPage() {
         </div>
       )}
 
-      {/* Barra flotante inferior al seleccionar ejercicios (igual al botón Iniciar (2) de la referencia) */}
+      {/* Barra flotante inferior al seleccionar ejercicios */}
       {pickedExercises.length > 0 && (
-        <div className="fixed inset-x-4 bottom-24 z-30 mx-auto flex max-w-md items-center gap-2.5">
-          <button
+        <div className="fixed inset-x-4 bottom-20 z-30 mx-auto flex max-w-md items-center gap-2.5 rounded-3xl border border-champagne/40 bg-card/95 p-2 shadow-2xl backdrop-blur-xl">
+          <Button
             type="button"
+            variant="secondary"
+            size="default"
             onClick={() => setPickedExercises([])}
-            className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white text-sm font-bold text-slate-700 shadow-lg"
+            className="flex-1"
           >
             <X className="h-4 w-4" />
             Limpiar
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            size="default"
             disabled={quickStartMutation.isPending}
             onClick={() => quickStartMutation.mutate()}
-            className="flex h-12 flex-[1.4] items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-bold text-white shadow-lg shadow-primary/30 transition-transform active:scale-95 disabled:opacity-60"
+            className="flex-[1.5]"
           >
             {quickStartMutation.isPending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Play className="h-4 w-4 fill-current" />
             )}
-            Iniciar
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-xs font-extrabold text-primary">
-              {pickedExercises.length}
-            </span>
-          </button>
+            Iniciar ({pickedExercises.length})
+          </Button>
         </div>
       )}
 

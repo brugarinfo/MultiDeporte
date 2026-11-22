@@ -1,7 +1,18 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { CheckCircle2, Loader2, Sparkles, Trophy } from 'lucide-react';
+import {
+  Award,
+  CheckCircle2,
+  Loader2,
+  LogOut,
+  Moon,
+  Save,
+  Sparkles,
+  Sun,
+  Trophy,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTheme } from '@/app/context/ThemeContext';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,6 +26,7 @@ import { Label } from '@/components/ui/input';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { ApiClientError, apiRequest } from '@/lib/api-client';
 import type {
+  AnalyticsSummary,
   ExperienceLevel,
   SportCatalogResponse,
   SportProfile,
@@ -27,7 +39,8 @@ import { cn } from '@/lib/utils';
 const DURATION_OPTIONS = [30, 45, 60, 75, 90];
 
 export function ProfileSettingsPage() {
-  const { user, updateLocalProfile } = useAuth();
+  const { user, updateLocalProfile, logout } = useAuth();
+  const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
 
   const { data: catalog } = useQuery({
@@ -39,6 +52,17 @@ export function ProfileSettingsPage() {
       return res.data;
     },
     staleTime: 1000 * 60 * 30,
+  });
+
+  const { data: summary } = useQuery({
+    queryKey: ['analytics-summary'],
+    queryFn: async () => {
+      const res = await apiRequest<{ data: AnalyticsSummary }>(
+        '/analytics/summary',
+      );
+      return res.data;
+    },
+    staleTime: 60_000,
   });
 
   const [primarySport, setPrimarySport] = useState<SportType>(
@@ -108,6 +132,11 @@ export function ProfileSettingsPage() {
     },
   });
 
+  const handleLogout = async () => {
+    await logout();
+    navigate('/iniciar-sesion', { replace: true });
+  };
+
   const sportsByCategory = (catalog?.sports ?? []).reduce<
     Record<string, SportCatalogResponse['sports']>
   >((acc, item) => {
@@ -120,31 +149,116 @@ export function ProfileSettingsPage() {
   const selectedSportInfo = catalog?.sports.find(
     (s) => s.code === primarySport,
   );
+  const selectedGoalInfo = catalog?.goals.find((g) => g.code === goal);
+  const selectedLevelInfo = catalog?.levels.find(
+    (l) => l.code === experienceLevel,
+  );
+
+  const initials = (user?.name ?? 'A')
+    .split(' ')
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+
+  const weeklyDone = summary?.workoutsLast7Days ?? 0;
+  const weeklyPct = Math.min(
+    100,
+    Math.round((weeklyDone / Math.max(1, daysPerWeek)) * 100),
+  );
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-extrabold tracking-tight">
-            Perfil Deportivo
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Usamos estos datos para sugerir tu división semanal y ejercicios ideales.
-          </p>
+    <div className="space-y-5">
+      {/* Tarjeta de identidad del atleta estilo Aura Fit Pro */}
+      <Card className="space-y-4 p-4">
+        <div className="flex items-center gap-3.5">
+          <div className="relative shrink-0">
+            <div className="font-display flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-xl font-extrabold text-primary-foreground ring-2 ring-champagne/40">
+              {initials || 'A'}
+            </div>
+            <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-card bg-champagne text-champagne-foreground">
+              <Trophy className="h-3 w-3" />
+            </span>
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-display truncate text-lg font-extrabold text-foreground">
+                {user?.name ?? 'Atleta'}
+              </h1>
+              <Badge tone="gold" className="text-[10px] uppercase">
+                Atleta Pro
+              </Badge>
+            </div>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+              {selectedLevelInfo?.label ?? 'Intermedio'} · {user?.email}
+            </p>
+          </div>
         </div>
-        <Badge tone="primary">
-          <Trophy className="h-3.5 w-3.5" />
-          {selectedSportInfo?.label ?? primarySport}
-        </Badge>
-      </div>
+
+        {/* 3 métricas del perfil */}
+        <div className="grid grid-cols-3 gap-2">
+          <div className="rounded-2xl border border-border/60 bg-secondary/50 p-2.5 text-center">
+            <p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+              Deporte
+            </p>
+            <p className="font-display mt-0.5 truncate text-xs font-extrabold text-foreground">
+              {selectedSportInfo?.label ?? primarySport}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-border/60 bg-secondary/50 p-2.5 text-center">
+            <p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+              Frecuencia
+            </p>
+            <p className="font-numeric mt-0.5 text-xs font-extrabold text-champagne">
+              {daysPerWeek}d · {sessionDurationMin}m
+            </p>
+          </div>
+          <div className="rounded-2xl border border-border/60 bg-secondary/50 p-2.5 text-center">
+            <p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+              Objetivo
+            </p>
+            <p className="font-display mt-0.5 truncate text-xs font-extrabold text-foreground">
+              {selectedGoalInfo?.label ?? 'Fuerza'}
+            </p>
+          </div>
+        </div>
+      </Card>
+
+      {/* Racha Semanal Activa */}
+      <Card className="space-y-2.5 p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-champagne-soft text-champagne dark:bg-champagne/15">
+              <Award className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="font-display text-sm font-bold text-foreground">
+                Racha Semanal Activa
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {weeklyDone} de {daysPerWeek} sesiones completadas en los últimos 7 días
+              </p>
+            </div>
+          </div>
+          <span className="font-numeric text-base font-extrabold text-champagne">
+            {weeklyPct}%
+          </span>
+        </div>
+        <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-champagne/80 to-champagne transition-all duration-500"
+            style={{ width: `${Math.max(6, weeklyPct)}%` }}
+          />
+        </div>
+      </Card>
 
       {feedback && (
         <div
           className={cn(
-            'flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm',
+            'flex items-center gap-2 rounded-2xl border px-4 py-3 text-sm font-medium',
             feedback.type === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-              : 'border-red-200 bg-red-50 text-red-700',
+              ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+              : 'border-destructive/40 bg-destructive/15 text-destructive',
           )}
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -152,7 +266,48 @@ export function ProfileSettingsPage() {
         </div>
       )}
 
-      {/* Selección de deporte principal */}
+      {/* Tema de visualización (Modo Oscuro / Modo Claro) */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Tema de visualización</CardTitle>
+          <CardDescription className="text-xs">
+            Cambia al instante entre Aura Oscuro (Obsidian) y Aura Claro (Luminous).
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setTheme('dark')}
+              className={cn(
+                'flex items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-sm font-bold transition-all',
+                theme === 'dark'
+                  ? 'border-champagne bg-champagne-soft text-champagne shadow-sm dark:bg-champagne/20'
+                  : 'border-border bg-secondary/50 text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <Moon className="h-4 w-4" />
+              Modo Oscuro
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTheme('light')}
+              className={cn(
+                'flex items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-sm font-bold transition-all',
+                theme === 'light'
+                  ? 'border-champagne bg-champagne-soft text-champagne shadow-sm'
+                  : 'border-border bg-secondary/50 text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <Sun className="h-4 w-4" />
+              Modo Claro
+            </button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Selección de deporte principal (18 deportes) */}
       <Card>
         <CardHeader>
           <CardTitle>Deporte principal</CardTitle>
@@ -176,10 +331,10 @@ export function ProfileSettingsPage() {
                         setFeedback(null);
                       }}
                       className={cn(
-                        'rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition-all',
+                        'rounded-2xl border px-3 py-2.5 text-left text-sm font-semibold transition-all',
                         active
-                          ? 'border-primary bg-primary/15 text-primary shadow-sm'
-                          : 'border-border bg-background/50 text-foreground hover:bg-secondary/60',
+                          ? 'border-champagne bg-champagne-soft text-champagne shadow-sm dark:bg-champagne/20'
+                          : 'border-border bg-secondary/40 text-foreground hover:bg-secondary',
                       )}
                     >
                       {sport.label}
@@ -191,8 +346,8 @@ export function ProfileSettingsPage() {
           ))}
 
           {selectedSportInfo && (
-            <div className="rounded-xl border border-primary/25 bg-primary/5 p-3 text-xs text-muted-foreground">
-              <span className="font-semibold text-primary">
+            <div className="rounded-2xl border border-champagne/30 bg-champagne-soft/50 p-3 text-xs text-muted-foreground dark:bg-champagne/10">
+              <span className="font-bold text-champagne">
                 Enfoque para {selectedSportInfo.label}:{' '}
               </span>
               {selectedSportInfo.description}
@@ -211,7 +366,10 @@ export function ProfileSettingsPage() {
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="space-y-2">
-            <Label>Días por semana ({daysPerWeek} {daysPerWeek === 1 ? 'día' : 'días'})</Label>
+            <Label>
+              Días por semana ({daysPerWeek}{' '}
+              {daysPerWeek === 1 ? 'día' : 'días'})
+            </Label>
             <div className="grid grid-cols-7 gap-1.5">
               {[1, 2, 3, 4, 5, 6, 7].map((day) => (
                 <button
@@ -219,10 +377,10 @@ export function ProfileSettingsPage() {
                   type="button"
                   onClick={() => setDaysPerWeek(day)}
                   className={cn(
-                    'flex h-11 items-center justify-center rounded-xl border text-sm font-bold transition-all',
+                    'font-numeric flex h-11 items-center justify-center rounded-2xl border text-sm font-bold transition-all',
                     daysPerWeek === day
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-border bg-background/50 text-foreground hover:bg-secondary',
+                      ? 'border-champagne bg-primary text-primary-foreground shadow-sm'
+                      : 'border-border bg-secondary/40 text-foreground hover:bg-secondary',
                   )}
                 >
                   {day}
@@ -240,10 +398,10 @@ export function ProfileSettingsPage() {
                   type="button"
                   onClick={() => setSessionDurationMin(mins)}
                   className={cn(
-                    'rounded-xl border py-2.5 text-sm font-bold transition-all',
+                    'font-numeric rounded-2xl border py-2.5 text-sm font-bold transition-all',
                     sessionDurationMin === mins
-                      ? 'border-primary bg-primary/15 text-primary'
-                      : 'border-border bg-background/50 text-foreground hover:bg-secondary',
+                      ? 'border-champagne bg-champagne-soft text-champagne dark:bg-champagne/20'
+                      : 'border-border bg-secondary/40 text-foreground hover:bg-secondary',
                   )}
                 >
                   {mins}m
@@ -269,10 +427,10 @@ export function ProfileSettingsPage() {
                   type="button"
                   onClick={() => setGoal(item.code)}
                   className={cn(
-                    'rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition-all sm:text-sm',
+                    'rounded-2xl border px-3 py-2.5 text-left text-xs font-semibold transition-all sm:text-sm',
                     goal === item.code
-                      ? 'border-primary bg-primary/15 text-primary'
-                      : 'border-border bg-background/50 text-foreground hover:bg-secondary',
+                      ? 'border-champagne bg-champagne-soft text-champagne dark:bg-champagne/20'
+                      : 'border-border bg-secondary/40 text-foreground hover:bg-secondary',
                   )}
                 >
                   {item.label}
@@ -290,10 +448,10 @@ export function ProfileSettingsPage() {
                   type="button"
                   onClick={() => setExperienceLevel(lvl.code)}
                   className={cn(
-                    'rounded-xl border py-2.5 text-xs font-semibold transition-all sm:text-sm',
+                    'rounded-2xl border py-2.5 text-xs font-semibold transition-all sm:text-sm',
                     experienceLevel === lvl.code
-                      ? 'border-primary bg-primary/15 text-primary'
-                      : 'border-border bg-background/50 text-foreground hover:bg-secondary',
+                      ? 'border-champagne bg-champagne-soft text-champagne dark:bg-champagne/20'
+                      : 'border-border bg-secondary/40 text-foreground hover:bg-secondary',
                   )}
                 >
                   {lvl.label}
@@ -311,10 +469,10 @@ export function ProfileSettingsPage() {
                   type="button"
                   onClick={() => setPreferredUnit(unit)}
                   className={cn(
-                    'rounded-xl border py-2.5 text-sm font-bold transition-all',
+                    'rounded-2xl border py-2.5 text-sm font-bold transition-all',
                     preferredUnit === unit
-                      ? 'border-primary bg-primary/15 text-primary'
-                      : 'border-border bg-background/50 text-foreground hover:bg-secondary',
+                      ? 'border-champagne bg-champagne-soft text-champagne dark:bg-champagne/20'
+                      : 'border-border bg-secondary/40 text-foreground hover:bg-secondary',
                   )}
                 >
                   {unit === 'KG' ? 'Kilogramos (kg)' : 'Libras (lb)'}
@@ -325,31 +483,45 @@ export function ProfileSettingsPage() {
         </CardContent>
       </Card>
 
-      <div className="flex flex-col gap-2 sm:flex-row">
+      {/* Acciones principales */}
+      <div className="space-y-2.5 pt-1">
         <Button
           size="lg"
-          className="flex-1"
+          className="w-full"
           disabled={saveMutation.isPending}
           onClick={() => saveMutation.mutate()}
         >
           {saveMutation.isPending ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              Guardando...
+              Guardando preferencias...
             </>
           ) : (
-            'Guardar configuración'
+            <>
+              <Save className="h-4 w-4" />
+              Guardar Preferencias
+            </>
           )}
         </Button>
 
         <Button
           size="lg"
           variant="secondary"
-          className="flex-1"
+          className="w-full"
           onClick={() => navigate('/rutinas?generar=1')}
         >
-          <Sparkles className="h-4 w-4 text-primary" />
-          Sugerir rutinas ahora
+          <Sparkles className="h-4 w-4 text-champagne" />
+          Sugerir rutinas con este perfil
+        </Button>
+
+        <Button
+          size="lg"
+          variant="destructive"
+          className="w-full"
+          onClick={() => void handleLogout()}
+        >
+          <LogOut className="h-4 w-4" />
+          Cerrar sesión
         </Button>
       </div>
     </div>

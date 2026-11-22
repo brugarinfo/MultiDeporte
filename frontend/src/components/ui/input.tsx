@@ -9,7 +9,7 @@ export const Input = forwardRef<
     <input
       ref={ref}
       className={cn(
-        'h-11 w-full rounded-2xl border border-slate-200/90 bg-white px-3.5 text-sm text-foreground placeholder:text-slate-400 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50',
+        'h-11 w-full rounded-2xl border border-border bg-surface/60 px-3.5 text-sm text-foreground placeholder:text-muted-foreground/70 focus:border-champagne/60 focus:bg-card focus:outline-none focus:ring-2 focus:ring-champagne/20 disabled:opacity-50 dark:bg-surface-elevated/60 dark:focus:bg-surface',
         className,
       )}
       {...props}
@@ -24,7 +24,7 @@ export function Label({
   return (
     <label
       className={cn(
-        'block text-[11px] font-bold uppercase tracking-wider text-slate-500',
+        'block text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground',
         className,
       )}
       {...props}

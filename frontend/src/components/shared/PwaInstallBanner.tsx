@@ -32,7 +32,7 @@ export function PwaInstallBanner() {
   };
 
   return (
-    <div className="mb-3 flex items-center justify-between gap-2.5 rounded-2xl border border-rose-200/80 bg-white px-3.5 py-2.5 shadow-sm">
+    <div className="mb-4 flex items-center justify-between gap-2.5 rounded-2xl border border-champagne/30 bg-card px-3.5 py-2.5 shadow-sm">
       <div className="flex items-center gap-2.5">
         <img
           src="/icons/icon-192.png"
@@ -40,10 +40,10 @@ export function PwaInstallBanner() {
           className="h-9 w-9 rounded-xl shadow-sm"
         />
         <div>
-          <p className="text-xs font-extrabold text-slate-900">
+          <p className="font-display text-xs font-extrabold text-foreground">
             Instala Multideporte en tu celular
           </p>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-muted-foreground">
             Acceso directo en pantalla de inicio como app nativa
           </p>
         </div>
@@ -58,7 +58,7 @@ export function PwaInstallBanner() {
           type="button"
           aria-label="Ocultar aviso de instalación"
           onClick={() => setDismissed(true)}
-          className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+          className="rounded-lg p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
         >
           <X className="h-4 w-4" />
         </button>

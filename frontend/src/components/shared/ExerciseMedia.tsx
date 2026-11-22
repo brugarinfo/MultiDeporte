@@ -25,11 +25,11 @@ export function ExerciseMedia({
     return (
       <div
         className={cn(
-          'flex flex-col items-center justify-center gap-1 rounded-2xl bg-slate-100 text-slate-400',
+          'flex flex-col items-center justify-center gap-1 rounded-2xl border border-border/60 bg-secondary text-muted-foreground',
           className,
         )}
       >
-        <Dumbbell className="h-6 w-6 text-slate-400" />
+        <Dumbbell className="h-5 w-5 text-champagne" />
       </div>
     );
   }
@@ -37,7 +37,7 @@ export function ExerciseMedia({
   return (
     <div
       className={cn(
-        'overflow-hidden rounded-2xl bg-white',
+        'overflow-hidden rounded-2xl border border-border/40 bg-white',
         className,
       )}
     >

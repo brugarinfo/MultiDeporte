@@ -5,15 +5,32 @@ const config: Config = {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        display: ['"Plus Jakarta Sans"', 'Inter', '-apple-system', 'sans-serif'],
+      },
       colors: {
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
+        surface: {
+          DEFAULT: 'hsl(var(--surface))',
+          elevated: 'hsl(var(--surface-elevated))',
+        },
         primary: {
           DEFAULT: 'hsl(var(--primary))',
           foreground: 'hsl(var(--primary-foreground))',
+        },
+        champagne: {
+          DEFAULT: 'hsl(var(--champagne))',
+          foreground: 'hsl(var(--champagne-foreground))',
+          soft: 'hsl(var(--champagne-soft))',
+        },
+        glacier: {
+          DEFAULT: 'hsl(var(--glacier))',
+          foreground: 'hsl(var(--glacier-foreground))',
         },
         secondary: {
           DEFAULT: 'hsl(var(--secondary))',

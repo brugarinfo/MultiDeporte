@@ -11,7 +11,7 @@ export function TabsList({
   return (
     <TabsPrimitive.List
       className={cn(
-        'grid w-full grid-flow-col gap-1 rounded-xl bg-secondary/80 p-1 text-muted-foreground',
+        'grid w-full grid-flow-col gap-1 rounded-full border border-border/80 bg-secondary/70 p-1 text-muted-foreground',
         className,
       )}
       {...props}
@@ -26,7 +26,7 @@ export function TabsTrigger({
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        'rounded-lg px-3 py-2 text-xs font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm',
+        'rounded-full px-3 py-2 text-xs font-semibold transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm',
         className,
       )}
       {...props}
@@ -39,6 +39,6 @@ export function TabsContent({
   ...props
 }: ComponentPropsWithoutRef<typeof TabsPrimitive.Content>) {
   return (
-    <TabsPrimitive.Content className={cn('mt-3 focus:outline-none', className)} {...props} />
+    <TabsPrimitive.Content className={cn('mt-4 focus:outline-none', className)} {...props} />
   );
 }

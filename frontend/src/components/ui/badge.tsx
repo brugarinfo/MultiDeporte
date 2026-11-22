@@ -1,14 +1,21 @@
 import type { HTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 
-type BadgeTone = 'primary' | 'secondary' | 'outline' | 'gold' | 'danger';
+type BadgeTone = 'primary' | 'secondary' | 'outline' | 'gold' | 'glacier' | 'danger';
 
 const TONE_MAP: Record<BadgeTone, string> = {
-  primary: 'bg-rose-50 text-primary border-rose-200/80',
-  secondary: 'bg-slate-100 text-slate-700 border-transparent',
-  outline: 'bg-white text-slate-600 border-slate-200',
-  gold: 'bg-amber-50 text-amber-700 border-amber-200',
-  danger: 'bg-red-50 text-red-700 border-red-200',
+  primary:
+    'bg-champagne-soft text-champagne border-champagne/30 dark:bg-champagne/15 dark:text-champagne dark:border-champagne/35',
+  secondary:
+    'bg-secondary text-secondary-foreground border-border/60',
+  outline:
+    'bg-transparent text-muted-foreground border-border',
+  gold:
+    'bg-champagne-soft text-champagne border-champagne/35 dark:bg-champagne/20 dark:text-champagne dark:border-champagne/40',
+  glacier:
+    'bg-sky-50 text-sky-700 border-sky-200 dark:bg-glacier/15 dark:text-glacier dark:border-glacier/30',
+  danger:
+    'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-900/60',
 };
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
@@ -23,7 +30,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold',
+        'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-wide',
         TONE_MAP[tone],
         className,
       )}

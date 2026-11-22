@@ -53,28 +53,28 @@ export function ExerciseDetailDialog({
       description={`${current.bodyPartEs} · ${current.equipmentEs}`}
     >
       <div className="space-y-5">
-        <div className="rounded-3xl border border-slate-100 bg-white p-3">
+        <div className="rounded-3xl border border-border bg-white p-3 shadow-inner">
           <ExerciseMedia
             mediaUrl={`${current.mediaUrl}?variant=gif`}
             hasMedia={current.hasMedia}
             alt={current.nameEs}
-            className="h-60 w-full"
+            className="h-60 w-full border-0"
           />
-          <p className="mt-1.5 text-center text-[10px] text-slate-400">
+          <p className="mt-1.5 text-center text-[10px] font-medium text-slate-500">
             Animación: © Gym visual — gymvisual.com
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Badge tone="primary">{current.bodyPartEs}</Badge>
+          <Badge tone="gold">{current.bodyPartEs}</Badge>
           <Badge tone="secondary">Músculo principal: {current.targetMuscleEs}</Badge>
           <Badge tone="outline">{current.equipmentEs}</Badge>
-          {current.isCompound && <Badge tone="gold">Multiarticular</Badge>}
+          {current.isCompound && <Badge tone="glacier">Multiarticular</Badge>}
         </div>
 
         {secondaryMuscles.length > 0 && (
           <div className="space-y-1.5">
-            <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <h4 className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
               Músculos secundarios
             </h4>
             <div className="flex flex-wrap gap-1.5">
@@ -88,17 +88,17 @@ export function ExerciseDetailDialog({
         )}
 
         <div className="space-y-2.5">
-          <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          <h4 className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
             Cómo ejecutarlo paso a paso
           </h4>
           {instructions.length > 0 ? (
-            <ol className="space-y-2 text-sm leading-relaxed text-slate-700">
+            <ol className="space-y-2 text-sm leading-relaxed text-foreground/90">
               {instructions.map((step, index) => (
                 <li
                   key={index}
-                  className="flex gap-3 rounded-2xl bg-slate-50 p-3.5"
+                  className="flex gap-3 rounded-2xl border border-border/60 bg-secondary/60 p-3.5"
                 >
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-rose-100 text-xs font-extrabold text-primary">
+                  <span className="font-numeric flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-champagne-soft text-xs font-extrabold text-champagne dark:bg-champagne/20">
                     {index + 1}
                   </span>
                   <span>{step}</span>
@@ -106,12 +106,12 @@ export function ExerciseDetailDialog({
               ))}
             </ol>
           ) : isFetching ? (
-            <div className="flex items-center gap-2 py-3 text-sm text-slate-500">
-              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+            <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin text-champagne" />
               Cargando explicación en español...
             </div>
           ) : (
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-muted-foreground">
               Sin instrucciones detalladas disponibles.
             </p>
           )}

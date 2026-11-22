@@ -51,12 +51,12 @@ export function ForgotPasswordPage() {
         <img
           src="/icons/icon-192.png"
           alt="Multideporte"
-          className="mb-3 h-16 w-16 rounded-[20px] shadow-lg shadow-primary/25"
+          className="mb-3 h-16 w-16 rounded-[20px] shadow-lg ring-1 ring-border/70"
         />
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+        <h1 className="font-display text-2xl font-extrabold tracking-tight text-foreground">
           Recuperar acceso
         </h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-muted-foreground">
           Te enviaremos un enlace seguro de un solo uso para crear una nueva clave
         </p>
       </div>
@@ -71,22 +71,22 @@ export function ForgotPasswordPage() {
         <CardContent>
           {sentMessage ? (
             <div className="space-y-4">
-              <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-800">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+              <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-500/35 bg-emerald-500/15 p-3.5 text-sm text-emerald-700 dark:text-emerald-300">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{sentMessage}</span>
               </div>
 
               {devResetUrl && (
-                <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
-                  <p className="font-bold">
+                <div className="space-y-2 rounded-2xl border border-champagne/40 bg-champagne-soft/60 p-3.5 text-xs text-foreground dark:bg-champagne/15">
+                  <p className="font-bold text-champagne">
                     Modo desarrollo local (sin SMTP configurado):
                   </p>
-                  <p className="text-amber-800">
+                  <p className="text-muted-foreground">
                     Puedes abrir directamente el enlace generado para probar el flujo:
                   </p>
                   <a
                     href={devResetUrl}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:brightness-105"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-sm hover:brightness-105"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     Abrir enlace de recuperación
@@ -96,7 +96,7 @@ export function ForgotPasswordPage() {
 
               <Link
                 to="/iniciar-sesion"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-100 py-3 text-sm font-bold text-slate-700 hover:bg-slate-200"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-border bg-secondary py-3 text-sm font-bold text-foreground hover:bg-surface-elevated"
               >
                 <ArrowLeft className="h-4 w-4" />
                 Volver a iniciar sesión
@@ -105,7 +105,7 @@ export function ForgotPasswordPage() {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               {error && (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
+                <div className="rounded-2xl border border-destructive/40 bg-destructive/15 px-3.5 py-2.5 text-sm font-medium text-destructive">
                   {error}
                 </div>
               )}
@@ -145,7 +145,7 @@ export function ForgotPasswordPage() {
               <p className="pt-2 text-center text-sm text-muted-foreground">
                 <Link
                   to="/iniciar-sesion"
-                  className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                  className="inline-flex items-center gap-1 font-semibold text-champagne hover:underline"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Volver a iniciar sesión
