@@ -32,6 +32,8 @@ export function ExerciseCatalogPage() {
   const [search, setSearch] = useState('');
   const [bodyPart, setBodyPart] = useState('');
   const [equipment, setEquipment] = useState('');
+  const [showAllBodyParts, setShowAllBodyParts] = useState(false);
+  const [showAllEquipments, setShowAllEquipments] = useState(false);
   const [page, setPage] = useState(1);
   const [selectedExercise, setSelectedExercise] = useState<ExerciseItem | null>(
     null,
@@ -133,6 +135,18 @@ export function ExerciseCatalogPage() {
   const exercises = data?.data ?? [];
   const pagination = data?.pagination;
 
+  // Principio de Pareto (#5) + Divulgación progresiva (#7):
+  // Mostrar los 6 filtros más frecuentes primero y expandir el resto a demanda.
+  const allBodyParts = filters?.bodyParts ?? [];
+  const visibleBodyParts = showAllBodyParts
+    ? allBodyParts
+    : allBodyParts.slice(0, 6);
+  const allEquipments = filters?.equipments ?? [];
+  const visibleEquipments = showAllEquipments
+    ? allEquipments
+    : allEquipments.slice(0, 6);
+  const hasActiveFilters = Boolean(search.trim() || bodyPart || equipment);
+
   return (
     <div className="space-y-4">
       {/* Barra de búsqueda estilo Aura Fit Pro */}
@@ -191,7 +205,7 @@ export function ExerciseCatalogPage() {
         >
           Todos
         </button>
-        {(filters?.bodyParts ?? []).map((item) => (
+        {visibleBodyParts.map((item) => (
           <button
             key={item.value}
             type="button"
@@ -209,6 +223,15 @@ export function ExerciseCatalogPage() {
             {item.label}
           </button>
         ))}
+        {allBodyParts.length > 6 && (
+          <button
+            type="button"
+            onClick={() => setShowAllBodyParts((prev) => !prev)}
+            className="shrink-0 rounded-full border border-dashed border-champagne/45 bg-champagne-soft/40 px-3.5 py-2 text-xs font-bold text-champagne dark:bg-champagne/10"
+          >
+            {showAllBodyParts ? 'Ver menos' : `+${allBodyParts.length - 6} más`}
+          </button>
+        )}
       </div>
 
       {/* Fila 2: Chips de equipo con prefijo EQUIPO: */}
@@ -232,7 +255,7 @@ export function ExerciseCatalogPage() {
         >
           Cualquiera
         </button>
-        {(filters?.equipments ?? []).map((item) => (
+        {visibleEquipments.map((item) => (
           <button
             key={item.value}
             type="button"
@@ -250,6 +273,15 @@ export function ExerciseCatalogPage() {
             {item.label}
           </button>
         ))}
+        {allEquipments.length > 6 && (
+          <button
+            type="button"
+            onClick={() => setShowAllEquipments((prev) => !prev)}
+            className="shrink-0 rounded-full border border-dashed border-border px-3 py-1.5 text-[11px] font-bold text-muted-foreground hover:border-champagne/40 hover:text-champagne"
+          >
+            {showAllEquipments ? 'Menos' : `+${allEquipments.length - 6}`}
+          </button>
+        )}
       </div>
 
       {syncMessage && (
@@ -275,6 +307,20 @@ export function ExerciseCatalogPage() {
             <Badge tone="gold" className="font-numeric">
               {pagination.total}
             </Badge>
+          )}
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setBodyPart('');
+                setEquipment('');
+                setPage(1);
+              }}
+              className="text-[11px] font-bold text-champagne hover:underline"
+            >
+              Limpiar
+            </button>
           )}
         </div>
 

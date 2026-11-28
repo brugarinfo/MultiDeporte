@@ -2,6 +2,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   Award,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Loader2,
   LogOut,
   Moon,
@@ -83,6 +85,7 @@ export function ProfileSettingsPage() {
   const [preferredUnit, setPreferredUnit] = useState<WeightUnit>(
     user?.profile?.preferredUnit ?? 'KG',
   );
+  const [sportsPickerOpen, setSportsPickerOpen] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -307,50 +310,79 @@ export function ProfileSettingsPage() {
         </CardContent>
       </Card>
 
-      {/* Selección de deporte principal (18 deportes) */}
+      {/* Selección de deporte principal (Divulgación progresiva #7 + Región común #12) */}
       <Card>
-        <CardHeader>
-          <CardTitle>Deporte principal</CardTitle>
-          <CardDescription>
-            Elige la disciplina a la que quieres orientar tu entrenamiento en gimnasio.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {Object.entries(sportsByCategory).map(([category, items]) => (
-            <div key={category} className="space-y-2">
-              <Label>{category}</Label>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {items.map((sport) => {
-                  const active = primarySport === sport.code;
-                  return (
-                    <button
-                      key={sport.code}
-                      type="button"
-                      onClick={() => {
-                        setPrimarySport(sport.code);
-                        setFeedback(null);
-                      }}
-                      className={cn(
-                        'rounded-2xl border px-3 py-2.5 text-left text-sm font-semibold transition-all',
-                        active
-                          ? 'border-champagne bg-champagne-soft text-champagne shadow-sm dark:bg-champagne/20'
-                          : 'border-border bg-secondary/40 text-foreground hover:bg-secondary',
-                      )}
-                    >
-                      {sport.label}
-                    </button>
-                  );
-                })}
-              </div>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <CardTitle>Deporte principal</CardTitle>
+              <CardDescription className="text-xs">
+                Orienta tu división semanal y selección automática de ejercicios.
+              </CardDescription>
             </div>
-          ))}
-
+            <Badge tone="gold" className="shrink-0">
+              {selectedSportInfo?.label ?? primarySport}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
           {selectedSportInfo && (
             <div className="rounded-2xl border border-champagne/30 bg-champagne-soft/50 p-3 text-xs text-muted-foreground dark:bg-champagne/10">
               <span className="font-bold text-champagne">
                 Enfoque para {selectedSportInfo.label}:{' '}
               </span>
               {selectedSportInfo.description}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setSportsPickerOpen((prev) => !prev)}
+            className="flex w-full items-center justify-between rounded-2xl border border-border bg-secondary/50 px-3.5 py-2.5 text-xs font-bold text-foreground transition-colors hover:border-champagne/40"
+          >
+            <span>
+              {sportsPickerOpen
+                ? 'Ocultar lista de deportes'
+                : `Cambiar deporte (${catalog?.sports.length ?? 18} disciplinas)`}
+            </span>
+            {sportsPickerOpen ? (
+              <ChevronUp className="h-4 w-4 text-champagne" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-champagne" />
+            )}
+          </button>
+
+          {sportsPickerOpen && (
+            <div className="space-y-4 pt-1">
+              {Object.entries(sportsByCategory).map(([category, items]) => (
+                <div key={category} className="space-y-2">
+                  <Label>{category}</Label>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {items.map((sport) => {
+                      const active = primarySport === sport.code;
+                      return (
+                        <button
+                          key={sport.code}
+                          type="button"
+                          onClick={() => {
+                            setPrimarySport(sport.code);
+                            setSportsPickerOpen(false);
+                            setFeedback(null);
+                          }}
+                          className={cn(
+                            'rounded-2xl border px-3 py-2.5 text-left text-sm font-semibold transition-all',
+                            active
+                              ? 'border-champagne bg-champagne-soft text-champagne shadow-sm dark:bg-champagne/20'
+                              : 'border-border bg-secondary/40 text-foreground hover:bg-secondary',
+                          )}
+                        >
+                          {sport.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </CardContent>

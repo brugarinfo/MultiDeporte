@@ -243,14 +243,19 @@ export function HomePage() {
             </span>
           </button>
 
-          <div className="grid flex-1 grid-cols-7 gap-1">
+          <div className="relative grid flex-1 grid-cols-7 gap-1">
+            {/* Conexión uniforme (#15): pista horizontal sutil que enlaza los días del microciclo */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-[9px] left-4 right-4 h-px bg-border/80"
+            />
             {schedule.days.map((day) => (
               <button
                 key={day.dateKey}
                 type="button"
                 onClick={() => setScheduleSheetOpen(true)}
                 className={cn(
-                  'flex flex-col items-center justify-center rounded-2xl py-1.5 transition-all active:scale-95',
+                  'relative z-10 flex flex-col items-center justify-center rounded-2xl py-1.5 transition-all active:scale-95',
                   day.isToday
                     ? 'bg-champagne text-champagne-foreground shadow-[0_4px_14px_rgba(200,155,83,0.32)]'
                     : day.status === 'MISSED'
@@ -523,7 +528,7 @@ export function HomePage() {
               </div>
             </div>
 
-            {/* Acciones principales */}
+            {/* Acciones principales (Pareto 80/20 + Paradoja del usuario activo) */}
             <div className="space-y-2 pt-1">
               <Button
                 size="lg"
@@ -540,6 +545,12 @@ export function HomePage() {
                   ? 'Recuperar entrenamiento hoy'
                   : 'Iniciar entrenamiento'}
               </Button>
+
+              {(summary?.totalCompletedWorkouts ?? 0) === 0 && (
+                <p className="text-center text-[11px] text-muted-foreground">
+                  Entrena en 1 toque: tus series, descansos y récords se calculan solos.
+                </p>
+              )}
 
               <div className="grid grid-cols-2 gap-2">
                 <Button

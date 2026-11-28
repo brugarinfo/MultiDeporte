@@ -3,6 +3,8 @@ import {
   Calendar,
   CalendarClock,
   Check,
+  ChevronDown,
+  ChevronUp,
   ClipboardList,
   Clock,
   Dumbbell,
@@ -47,6 +49,9 @@ export function RoutinesPage() {
   const [generatorOpen, setGeneratorOpen] = useState(false);
   const [scheduleSheetOpen, setScheduleSheetOpen] = useState(false);
   const [filterTab, setFilterTab] = useState<'all' | 'generated' | 'custom'>('all');
+  const [expandedRoutineIds, setExpandedRoutineIds] = useState<
+    Record<string, boolean>
+  >({});
   const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -368,7 +373,15 @@ export function RoutinesPage() {
           }
         />
       ) : (
-        <div className="space-y-3.5">
+        <div className="relative space-y-3.5">
+          {/* Conexión uniforme (#15): línea vertical que une los días del microciclo */}
+          {filteredRoutines.length > 1 && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-10 left-[37px] top-10 w-px bg-gradient-to-b from-champagne/50 via-border to-border/40"
+            />
+          )}
+
           {filteredRoutines.map((routine, index) => {
             const weekStatus = statusByRoutineId.get(routine.id);
             const letter =
@@ -386,11 +399,15 @@ export function RoutinesPage() {
             const isRescheduled = weekStatus?.status === 'RESCHEDULED';
             const isToday = weekStatus?.status === 'TODAY';
 
+            // Divulgación progresiva (#7): expandido por defecto solo para la rutina activa de hoy
+            const isExpanded =
+              expandedRoutineIds[routine.id] ?? (isRecovery || isToday);
+
             return (
               <Card
                 key={routine.id}
                 className={cn(
-                  'overflow-hidden p-4 transition-all',
+                  'relative overflow-hidden p-4 transition-all',
                   isRecovery &&
                     'border-champagne/60 border-l-4 border-l-champagne',
                   isToday && 'border-champagne/40',
@@ -504,26 +521,47 @@ export function RoutinesPage() {
                   </div>
                 )}
 
-                {/* Resumen rápido de ejercicios */}
+                {/* Divulgación progresiva (#7): lista de ejercicios desplegable para reducir carga cognitiva */}
                 {routine.exercises.length > 0 && (
-                  <div className="mt-3 space-y-1 rounded-2xl border border-border/50 bg-secondary/40 p-2.5">
-                    {routine.exercises.slice(0, 4).map((item, idx) => (
-                      <div
-                        key={item.id}
-                        className="flex items-center justify-between gap-2 text-xs"
-                      >
-                        <span className="truncate text-foreground/90">
-                          {idx + 1}. {item.exercise.nameEs}
-                        </span>
-                        <span className="font-numeric shrink-0 font-semibold text-muted-foreground">
-                          {item.targetSets}×{item.minReps}-{item.maxReps}
-                        </span>
+                  <div className="mt-3">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedRoutineIds((prev) => ({
+                          ...prev,
+                          [routine.id]: !isExpanded,
+                        }))
+                      }
+                      className="flex w-full items-center justify-between rounded-2xl border border-border/60 bg-secondary/45 px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:border-champagne/40 hover:text-foreground"
+                    >
+                      <span>
+                        {isExpanded
+                          ? 'Ocultar ejercicios'
+                          : `Ver ${routine.exercises.length} ejercicios del día`}
+                      </span>
+                      {isExpanded ? (
+                        <ChevronUp className="h-3.5 w-3.5 text-champagne" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5 text-champagne" />
+                      )}
+                    </button>
+
+                    {isExpanded && (
+                      <div className="mt-2 space-y-1.5 rounded-2xl border border-border/50 bg-secondary/40 p-2.5">
+                        {routine.exercises.map((item, idx) => (
+                          <div
+                            key={item.id}
+                            className="flex items-center justify-between gap-2 text-xs"
+                          >
+                            <span className="truncate text-foreground/90">
+                              {idx + 1}. {item.exercise.nameEs}
+                            </span>
+                            <span className="font-numeric shrink-0 font-semibold text-muted-foreground">
+                              {item.targetSets}×{item.minReps}-{item.maxReps}
+                            </span>
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                    {routine.exercises.length > 4 && (
-                      <p className="pt-0.5 text-[11px] text-muted-foreground">
-                        +{routine.exercises.length - 4} ejercicios más
-                      </p>
                     )}
                   </div>
                 )}
