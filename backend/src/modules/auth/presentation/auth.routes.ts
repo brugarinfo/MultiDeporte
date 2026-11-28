@@ -13,12 +13,14 @@ import type { ForgotPasswordUseCase } from '../application/forgot-password.use-c
 import type { GetCurrentUserUseCase } from '../application/get-current-user.use-case.js';
 import type { LoginUseCase } from '../application/login.use-case.js';
 import type { LogoutUseCase } from '../application/logout.use-case.js';
+import type { OAuthLoginUseCase } from '../application/oauth-login.use-case.js';
 import type { RefreshTokenUseCase } from '../application/refresh-token.use-case.js';
 import type { RegisterUseCase } from '../application/register.use-case.js';
 import type { ResetPasswordUseCase } from '../application/reset-password.use-case.js';
 import {
   forgotPasswordBodySchema,
   loginBodySchema,
+  oauthExchangeBodySchema,
   registerBodySchema,
   resetPasswordBodySchema,
 } from './auth.schemas.js';
@@ -31,6 +33,7 @@ export interface AuthRoutesDeps {
   getCurrentUserUseCase: GetCurrentUserUseCase;
   forgotPasswordUseCase: ForgotPasswordUseCase;
   resetPasswordUseCase: ResetPasswordUseCase;
+  oauthLoginUseCase: OAuthLoginUseCase;
 }
 
 export function registerAuthRoutes(
@@ -190,6 +193,42 @@ export function registerAuthRoutes(
       return reply.status(200).send({
         message:
           'Contraseña actualizada correctamente. Ya puedes iniciar sesión con tu nueva clave.',
+      });
+    },
+  );
+
+  // Estado de proveedores SSO (Google / Apple) configurados en Supabase Auth
+  app.get('/oauth/providers', async () => {
+    const providers = await deps.oauthLoginUseCase.getProvidersStatus();
+    return { data: providers };
+  });
+
+  // Intercambio seguro de token OAuth (Google / Apple via Supabase) por cookies HttpOnly persistentes
+  app.post(
+    '/oauth/exchange',
+    {
+      config: {
+        rateLimit: {
+          max: 20,
+          timeWindow: '15 minutes',
+        },
+      },
+      schema: {
+        body: oauthExchangeBodySchema,
+      },
+    },
+    async (request, reply) => {
+      const result = await deps.oauthLoginUseCase.execute(
+        request.body.accessToken,
+      );
+      setAuthCookies(reply, {
+        accessToken: result.accessToken,
+        refreshToken: result.refreshToken,
+      });
+
+      return reply.status(200).send({
+        message: 'Inicio de sesión con cuenta externa exitoso.',
+        data: { user: result.user },
       });
     },
   );

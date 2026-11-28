@@ -4,6 +4,7 @@ import { ForgotPasswordUseCase } from './application/forgot-password.use-case.js
 import { GetCurrentUserUseCase } from './application/get-current-user.use-case.js';
 import { LoginUseCase } from './application/login.use-case.js';
 import { LogoutUseCase } from './application/logout.use-case.js';
+import { OAuthLoginUseCase } from './application/oauth-login.use-case.js';
 import { RefreshTokenUseCase } from './application/refresh-token.use-case.js';
 import { RegisterUseCase } from './application/register.use-case.js';
 import { ResetPasswordUseCase } from './application/reset-password.use-case.js';
@@ -23,5 +24,6 @@ export async function authModule(fastify: FastifyInstance): Promise<void> {
     getCurrentUserUseCase: new GetCurrentUserUseCase(authRepository),
     forgotPasswordUseCase: new ForgotPasswordUseCase(authRepository, emailSender),
     resetPasswordUseCase: new ResetPasswordUseCase(authRepository),
+    oauthLoginUseCase: new OAuthLoginUseCase(authRepository),
   });
 }

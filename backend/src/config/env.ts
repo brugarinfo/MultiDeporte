@@ -20,8 +20,19 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: z
     .string()
     .min(32, 'JWT_REFRESH_SECRET debe tener al menos 32 caracteres'),
-  JWT_ACCESS_TTL: z.string().min(2).default('15m'),
-  JWT_REFRESH_TTL: z.string().min(2).default('7d'),
+  JWT_ACCESS_TTL: z.string().min(2).default('1h'),
+  JWT_REFRESH_TTL: z.string().min(2).default('90d'),
+
+  // Supabase Auth (broker opcional para Single Sign-On con Google y Apple)
+  SUPABASE_URL: z
+    .string()
+    .trim()
+    .optional()
+    .default('')
+    .refine((v) => v === '' || v.startsWith('https://'), {
+      message: 'SUPABASE_URL debe comenzar con https://',
+    }),
+  SUPABASE_ANON_KEY: z.string().trim().optional().default(''),
 
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),

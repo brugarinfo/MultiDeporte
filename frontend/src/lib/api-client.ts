@@ -20,6 +20,22 @@ export class ApiClientError extends Error {
   }
 }
 
+const NO_REFRESH_PATHS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh',
+  '/auth/logout',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+  '/auth/oauth/',
+];
+
+function shouldAttemptRefresh(path: string, skipRefresh: boolean): boolean {
+  if (skipRefresh) return false;
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  return !NO_REFRESH_PATHS.some((prefix) => normalized.startsWith(prefix));
+}
+
 let refreshPromise: Promise<boolean> | null = null;
 
 async function attemptSessionRefresh(): Promise<boolean> {
@@ -61,7 +77,9 @@ export async function apiRequest<T>(
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
 
-  if (response.status === 401 && !skipRefresh && !path.startsWith('/auth/')) {
+  // Ahora /auth/me SÍ renueva la sesión automáticamente cuando expira el accessToken
+  // pero el refreshToken de 90 días sigue vigente (fix clave para persistencia en PWA).
+  if (response.status === 401 && shouldAttemptRefresh(path, skipRefresh)) {
     const refreshed = await attemptSessionRefresh();
     if (refreshed) {
       return apiRequest<T>(path, { ...options, skipRefresh: true });

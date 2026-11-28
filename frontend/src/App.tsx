@@ -7,6 +7,7 @@ import { AnalyticsPage } from '@/features/analytics/pages/AnalyticsPage';
 import { AuthProvider } from '@/features/auth/context/AuthContext';
 import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
+import { OAuthCallbackPage } from '@/features/auth/pages/OAuthCallbackPage';
 import { RegisterPage } from '@/features/auth/pages/RegisterPage';
 import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage';
 import { ExerciseCatalogPage } from '@/features/exercises/pages/ExerciseCatalogPage';
@@ -34,6 +35,7 @@ export function App() {
             <Routes>
               <Route path="/iniciar-sesion" element={<LoginPage />} />
               <Route path="/registro" element={<RegisterPage />} />
+              <Route path="/auth/callback" element={<OAuthCallbackPage />} />
               <Route
                 path="/recuperar-contrasena"
                 element={<ForgotPasswordPage />}

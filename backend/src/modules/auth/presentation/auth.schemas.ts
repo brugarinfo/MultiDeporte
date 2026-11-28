@@ -55,3 +55,13 @@ export const resetPasswordBodySchema = z
     newPassword: passwordSchema,
   })
   .strict();
+
+export const oauthExchangeBodySchema = z
+  .object({
+    accessToken: z
+      .string()
+      .trim()
+      .min(20, 'Token OAuth inválido.')
+      .max(4096, 'Token OAuth inválido.'),
+  })
+  .strict();

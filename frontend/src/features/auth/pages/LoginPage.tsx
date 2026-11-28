@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
+import { SocialAuthButtons } from '@/features/auth/components/SocialAuthButtons';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { ApiClientError } from '@/lib/api-client';
 
@@ -81,7 +82,8 @@ export function LoginPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <SocialAuthButtons mode="login" />
+          <form onSubmit={handleSubmit} className="mt-3 space-y-4">
             {resetSuccess && (
               <div className="flex items-center gap-2 rounded-2xl border border-emerald-500/35 bg-emerald-500/15 px-3.5 py-2.5 text-sm font-medium text-emerald-700 dark:text-emerald-300">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />

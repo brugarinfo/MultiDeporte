@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
+import { SocialAuthButtons } from '@/features/auth/components/SocialAuthButtons';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { ApiClientError } from '@/lib/api-client';
 
@@ -79,7 +80,8 @@ export function RegisterPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <SocialAuthButtons mode="register" />
+          <form onSubmit={handleSubmit} className="mt-3 space-y-4">
             {error && (
               <div className="rounded-2xl border border-destructive/40 bg-destructive/15 px-3.5 py-2.5 text-sm font-medium text-destructive">
                 {error}

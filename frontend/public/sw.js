@@ -1,4 +1,4 @@
-const CACHE_NAME = 'multideporte-shell-v1';
+const CACHE_NAME = 'multideporte-shell-v2';
 const STATIC_ASSETS = [
   '/',
   '/manifest.webmanifest',
