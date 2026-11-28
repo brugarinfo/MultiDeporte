@@ -28,7 +28,6 @@ interface SupabaseAuthUserResponse {
 export interface OAuthProvidersStatus {
   supabaseUrl: string | null;
   google: boolean;
-  apple: boolean;
 }
 
 let cachedProviders: { expiresAt: number; value: OAuthProvidersStatus } | null =
@@ -38,12 +37,12 @@ export class OAuthLoginUseCase {
   constructor(private readonly authRepository: IAuthRepository) {}
 
   /**
-   * Consulta en tiempo real qué proveedores OAuth (Google / Apple) están habilitados
+   * Consulta en tiempo real si el proveedor Google OAuth está habilitado
    * en el proyecto Supabase configurado (con caché breve de 60s).
    */
   public async getProvidersStatus(): Promise<OAuthProvidersStatus> {
     if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
-      return { supabaseUrl: null, google: false, apple: false };
+      return { supabaseUrl: null, google: false };
     }
 
     if (cachedProviders && cachedProviders.expiresAt > Date.now()) {
@@ -61,17 +60,16 @@ export class OAuthLoginUseCase {
       });
 
       if (!res.ok) {
-        return { supabaseUrl: baseUrl, google: false, apple: false };
+        return { supabaseUrl: baseUrl, google: false };
       }
 
       const data = (await res.json()) as {
-        external?: { google?: boolean; apple?: boolean };
+        external?: { google?: boolean };
       };
 
       const status: OAuthProvidersStatus = {
         supabaseUrl: baseUrl,
         google: Boolean(data.external?.google),
-        apple: Boolean(data.external?.apple),
       };
 
       cachedProviders = {
@@ -80,18 +78,18 @@ export class OAuthLoginUseCase {
       };
       return status;
     } catch {
-      return { supabaseUrl: baseUrl, google: false, apple: false };
+      return { supabaseUrl: baseUrl, google: false };
     }
   }
 
   /**
-   * Intercambia un access_token emitido por Supabase OAuth (Google o Apple)
+   * Intercambia un access_token emitido por Supabase OAuth (Google)
    * verificándolo server-side contra Supabase Auth antes de emitir cookies HttpOnly locales.
    */
   public async execute(supabaseAccessToken: string): Promise<AuthSessionResult> {
     if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
       throw AppError.badRequest(
-        'El inicio de sesión con Google/Apple no está configurado en el servidor.',
+        'El inicio de sesión con Google no está configurado en el servidor.',
       );
     }
 
@@ -131,9 +129,7 @@ export class OAuthLoginUseCase {
 
     const provider = supaUser.app_metadata?.provider ?? '';
     const isTrustedOAuth =
-      provider === 'google' ||
-      provider === 'apple' ||
-      Boolean(supaUser.email_confirmed_at);
+      provider === 'google' || Boolean(supaUser.email_confirmed_at);
 
     if (!isTrustedOAuth) {
       throw AppError.unauthorized(
